@@ -96,6 +96,44 @@ internal sealed class ApiFalsa : ICaptabotApi
 
     public Task<TasaConversion> ConversionAsync(DateOnly? desde, DateOnly? hasta, CancellationToken ct = default) =>
         Task.FromResult(new TasaConversion(0, 0, 0m));
+
+    // ---- Automatización (HU13)
+    public ResumenProspectos Resumen { get; set; } = new(0, new Dictionary<string, long>(), new Dictionary<string, long>(), 0, 0);
+    public ProspectosRecientes Recientes { get; set; } = new(0, []);
+    public EstadoAutomatizacion Estado { get; set; } = EstadoDePrueba();
+    public Exception? ErrorAlPedirRecientes { get; set; }
+    public Exception? ErrorAlPedirResumen { get; set; }
+    public bool ResultadoDeQuitar { get; set; } = true;
+    public Exception? ErrorAlQuitar { get; set; }
+    public long? UltimoDespuesDe { get; private set; }
+    public List<long> VendedoresQuitados { get; } = [];
+
+    public static EstadoAutomatizacion EstadoDePrueba(params VendedorAviso[] vendedores) =>
+        new("activo", "apagado", "apagado", vendedores.Length > 0 ? "activo" : "apagado", true, 1, 2, false,
+            vendedores, new EnviadosHoy(3, 1, 0));
+
+    public Task<ResumenProspectos> ResumenProspectosAsync(CancellationToken ct = default)
+    {
+        if (ErrorAlPedirResumen is not null) throw ErrorAlPedirResumen;
+        return Task.FromResult(Resumen);
+    }
+
+    public Task<ProspectosRecientes> ProspectosRecientesAsync(long? despuesDe, CancellationToken ct = default)
+    {
+        UltimoDespuesDe = despuesDe;
+        if (ErrorAlPedirRecientes is not null) throw ErrorAlPedirRecientes;
+        return Task.FromResult(Recientes);
+    }
+
+    public Task<EstadoAutomatizacion> EstadoAutomatizacionAsync(CancellationToken ct = default) =>
+        Task.FromResult(Estado);
+
+    public Task<bool> QuitarVendedorAsync(long chatId, CancellationToken ct = default)
+    {
+        if (ErrorAlQuitar is not null) throw ErrorAlQuitar;
+        VendedoresQuitados.Add(chatId);
+        return Task.FromResult(ResultadoDeQuitar);
+    }
 }
 
 /// <summary>Responde a las solicitudes HTTP del cliente sin red y guarda lo que se envió.</summary>

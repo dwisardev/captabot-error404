@@ -39,4 +39,17 @@ public interface ICaptabotApi
     Task<IReadOnlyList<EtapaEmbudo>> EmbudoAsync(DateOnly? desde, DateOnly? hasta, CancellationToken ct = default);
 
     Task<TasaConversion> ConversionAsync(DateOnly? desde, DateOnly? hasta, CancellationToken ct = default);
+
+    /// <summary>Totales de los prospectos para los indicadores de la lista.</summary>
+    Task<ResumenProspectos> ResumenProspectosAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Para la campana: sin <paramref name="despuesDe"/> solo devuelve el último id; con él, hasta 20 prospectos nuevos.
+    /// </summary>
+    Task<ProspectosRecientes> ProspectosRecientesAsync(long? despuesDe, CancellationToken ct = default);
+
+    Task<EstadoAutomatizacion> EstadoAutomatizacionAsync(CancellationToken ct = default);
+
+    /// <summary>Quita a un vendedor de los avisos. Devuelve false si ese chat no estaba vinculado.</summary>
+    Task<bool> QuitarVendedorAsync(long chatId, CancellationToken ct = default);
 }

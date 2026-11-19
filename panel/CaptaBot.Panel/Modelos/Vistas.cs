@@ -17,7 +17,10 @@ public sealed class LoginViewModel
     public string? ReturnUrl { get; set; }
 }
 
-public sealed record ProspectosViewModel(FiltroProspectos Filtro, PaginaResultado<Prospecto> Resultado)
+public sealed record ProspectosViewModel(
+    FiltroProspectos Filtro,
+    PaginaResultado<Prospecto> Resultado,
+    ResumenProspectos? Resumen = null)
 {
     /// <summary>Página que se muestra, empezando en 1.</summary>
     public int PaginaActual => Resultado.Pagina + 1;
@@ -31,7 +34,8 @@ public sealed record ProspectoDetalleViewModel(
     Prospecto Prospecto,
     IReadOnlyList<CambioEtapa> Historial,
     IReadOnlyList<Nota> Notas,
-    long UsuarioActualId);
+    long UsuarioActualId,
+    EstadoAutomatizacion? Automatizacion = null);
 
 public sealed class UsuarioFormulario
 {

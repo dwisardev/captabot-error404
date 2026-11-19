@@ -2,6 +2,7 @@
 @{
     var p = Model.Prospecto;
     ViewData["Title"] = p.Nombre;
+    var filasAutomatizacion = FilasAutomatizacion.Crear(p, Model.Automatizacion, DateTimeOffset.UtcNow);
 }
 <a asp-action="Index" class="volver"><svg class="ico" aria-hidden="true"><use href="#i-atras" /></svg>Volver a la lista</a>
 
@@ -12,8 +13,8 @@
         <div class="chips">
             <span class="@Etiquetas.ClaseCalificacion(p.Calificacion)">@Etiquetas.TextoCalificacion(p.Calificacion) · @p.Puntaje puntos</span>
             <span class="@Etiquetas.ClaseEtapa(p.Etapa)">@Etiquetas.TextoEtapa(p.Etapa)</span>
-            <span class="chip chip-canal">
-                <svg class="ico" aria-hidden="true"><use href="@(p.Canal == "TELEGRAM" ? "#i-enviar" : "#i-globo")" /></svg>@Etiquetas.TextoCanal(p.Canal)
+            <span class="@Etiquetas.ClaseCanal(p.Canal)">
+                <svg class="ico" aria-hidden="true"><use href="@Etiquetas.IconoCanal(p.Canal)" /></svg>@Etiquetas.TextoCanal(p.Canal)
             </span>
         </div>
         <div class="perfil-acciones">
@@ -78,6 +79,24 @@
                 }
             </ul>
         }
+    </section>
+
+    <section class="tarjeta" id="automatizacion">
+        <h2>Automatización</h2>
+        <ul class="auto-filas">
+            @foreach (var fila in filasAutomatizacion)
+            {
+                <li class="auto-fila auto-@fila.Estado">
+                    <span class="auto-icono" aria-hidden="true">
+                        <svg class="ico"><use href="@(fila.Estado switch { FilasAutomatizacion.Enviado => "#i-ok", FilasAutomatizacion.Programado => "#i-reloj", FilasAutomatizacion.Pendiente => "#i-reloj", _ => "#i-equis" })" /></svg>
+                    </span>
+                    <span class="auto-datos">
+                        <strong>@fila.Titulo</strong>
+                        <span class="sutil">@fila.Texto</span>
+                    </span>
+                </li>
+            }
+        </ul>
     </section>
 </div>
 

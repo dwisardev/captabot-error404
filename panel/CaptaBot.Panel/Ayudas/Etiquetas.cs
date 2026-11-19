@@ -41,6 +41,7 @@ public static class Etiquetas
     {
         "CHAT_WEB" => "Chat web",
         "TELEGRAM" => "Telegram",
+        "WHATSAPP" => "WhatsApp",
         null or "" => "",
         _ => valor
     };
@@ -50,6 +51,21 @@ public static class Etiquetas
     public static bool EsCalificacion(string? valor) => Calificaciones.Any(c => c.Valor == valor);
 
     public static bool EsRol(string? valor) => Roles.Any(r => r.Valor == valor);
+
+    /// <summary>Ícono (del conjunto de _Iconos.cshtml) y color del chip de cada canal.</summary>
+    public static string IconoCanal(string? canal) => canal switch
+    {
+        "TELEGRAM" => "#i-enviar",
+        "WHATSAPP" => "#i-whatsapp",
+        _ => "#i-globo"
+    };
+
+    public static string ClaseCanal(string? canal) => canal switch
+    {
+        "TELEGRAM" => "chip chip-canal chip-telegram",
+        "WHATSAPP" => "chip chip-canal chip-whatsapp",
+        _ => "chip chip-canal"
+    };
 
     public static string ClaseCalificacion(string? valor) => valor switch
     {
