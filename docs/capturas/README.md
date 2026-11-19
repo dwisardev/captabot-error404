@@ -15,3 +15,4 @@ El workflow **Docker** de GitHub Actions las regenera y las publica en la rama `
 | 08-panel-detalle.png | Detalle con etapa, historial y notas |
 | 09-panel-reportes.png | Reportes de captación y conversión |
 | 10-panel-usuarios.png | Gestión de usuarios |
+| 11-panel-automatizacion.png | Automatización: estado de los canales, tiempos, envíos de hoy y vendedores vinculados |

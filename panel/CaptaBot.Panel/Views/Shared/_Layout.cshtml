@@ -36,6 +36,9 @@
                     </a>
                     @if (User.EsAdministrador())
                     {
+                        <a asp-controller="Automatizacion" asp-action="Index" class="@(controlador == "Automatizacion" ? "activo" : "")" aria-current="@(controlador == "Automatizacion" ? "page" : null)">
+                            <svg class="ico" aria-hidden="true"><use href="#i-rayo" /></svg>Automatización
+                        </a>
                         <a asp-controller="Usuarios" asp-action="Index" class="@(controlador == "Usuarios" ? "activo" : "")" aria-current="@(controlador == "Usuarios" ? "page" : null)">
                             <svg class="ico" aria-hidden="true"><use href="#i-escudo" /></svg>Usuarios
                         </a>
@@ -52,6 +55,17 @@
                         <svg class="ico" aria-hidden="true"><use href="#i-menu" /></svg>
                     </button>
                     <div class="cabecera-espacio"></div>
+                    <div class="campana" id="campana" data-url="@Url.Action("Recientes", "Notificaciones")">
+                        <button type="button" class="icon-boton" id="campana-boton" aria-label="Notificaciones de nuevos prospectos" aria-haspopup="true" aria-expanded="false" aria-controls="campana-lista">
+                            <svg class="ico" aria-hidden="true"><use href="#i-campana" /></svg>
+                            <span class="campana-contador" id="campana-contador" hidden>0</span>
+                        </button>
+                        <div class="campana-lista" id="campana-lista" hidden>
+                            <div class="campana-titulo">Nuevos prospectos</div>
+                            <ul id="campana-items"></ul>
+                            <p class="campana-vacio" id="campana-vacio">Sin novedades por ahora.</p>
+                        </div>
+                    </div>
                     <button type="button" class="icon-boton" data-cambiar-tema aria-label="Cambiar entre tema claro y oscuro" title="Cambiar tema">
                         <svg class="ico tema-luna" aria-hidden="true"><use href="#i-luna" /></svg>
                         <svg class="ico tema-sol" aria-hidden="true"><use href="#i-sol" /></svg>
@@ -99,6 +113,10 @@
             }
             @RenderBody()
         </main>
+    }
+    @if (conSesion)
+    {
+        <div class="avisos-flotantes" id="avisos-flotantes" aria-live="polite"></div>
     }
     <script src="~/js/panel.js" asp-append-version="true"></script>
 </body>

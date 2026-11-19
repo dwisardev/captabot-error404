@@ -4,8 +4,6 @@
     var f = Model.Filtro;
     string? Iso(DateOnly? fecha) => fecha?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
     var lista = Model.Resultado.Contenido;
-    var variasPaginas = Model.Resultado.TotalPaginas > 1;
-    var alcance = variasPaginas ? "en esta página" : "en la lista";
 }
 <div class="encabezado">
     <div>
@@ -14,24 +12,45 @@
     </div>
 </div>
 
-<div class="indicadores">
-    <div class="tarjeta indicador ind-total">
-        <span class="indicador-icono"><svg class="ico" aria-hidden="true"><use href="#i-usuarios" /></svg></span>
-        <span><span class="indicador-valor">@Model.Resultado.TotalElementos</span><span class="indicador-texto">Prospectos@(f.TieneFiltros ? " con estos filtros" : "")</span></span>
+@if (Model.Resumen is { } r)
+{
+    var totalCanales = Math.Max(1, r.DelCanal("CHAT_WEB") + r.DelCanal("TELEGRAM") + r.DelCanal("WHATSAPP"));
+    <div class="indicadores">
+        <div class="tarjeta indicador ind-total">
+            <span class="indicador-icono"><svg class="ico" aria-hidden="true"><use href="#i-usuarios" /></svg></span>
+            <span><span class="indicador-valor">@r.Total</span><span class="indicador-texto">Prospectos en total</span></span>
+        </div>
+        <div class="tarjeta indicador ind-nuevo">
+            <span class="indicador-icono"><svg class="ico" aria-hidden="true"><use href="#i-chispa" /></svg></span>
+            <span><span class="indicador-valor">@r.NuevosHoy</span><span class="indicador-texto">Nuevos hoy</span></span>
+        </div>
+        <div class="tarjeta indicador ind-caliente">
+            <span class="indicador-icono"><svg class="ico" aria-hidden="true"><use href="#i-llama" /></svg></span>
+            <span><span class="indicador-valor">@r.CalientesSinContactar</span><span class="indicador-texto">Calientes sin contactar</span></span>
+        </div>
+        <div class="tarjeta indicador-canales" role="group" aria-label="Prospectos por canal">
+            <div class="canales-barra" aria-hidden="true">
+                @foreach (var (canal, clase) in new[] { ("CHAT_WEB", "web"), ("TELEGRAM", "telegram"), ("WHATSAPP", "whatsapp") })
+                {
+                    if (r.DelCanal(canal) > 0)
+                    {
+                        <span class="canal-@clase" style="flex: @r.DelCanal(canal)"></span>
+                    }
+                }
+                @if (r.Total == 0)
+                {
+                    <span class="canal-vacio" style="flex: 1"></span>
+                }
+            </div>
+            <ul class="canales-leyenda">
+                @foreach (var (canal, clase) in new[] { ("CHAT_WEB", "web"), ("TELEGRAM", "telegram"), ("WHATSAPP", "whatsapp") })
+                {
+                    <li><i class="punto canal-@clase"></i>@Etiquetas.TextoCanal(canal) <strong>@r.DelCanal(canal)</strong></li>
+                }
+            </ul>
+        </div>
     </div>
-    <div class="tarjeta indicador ind-caliente">
-        <span class="indicador-icono"><svg class="ico" aria-hidden="true"><use href="#i-llama" /></svg></span>
-        <span><span class="indicador-valor">@lista.Count(p => p.Calificacion == "CALIENTE")</span><span class="indicador-texto">Calientes @alcance</span></span>
-    </div>
-    <div class="tarjeta indicador ind-tibio">
-        <span class="indicador-icono"><svg class="ico" aria-hidden="true"><use href="#i-chispa" /></svg></span>
-        <span><span class="indicador-valor">@lista.Count(p => p.Etapa == "NUEVO")</span><span class="indicador-texto">Por contactar @alcance</span></span>
-    </div>
-    <div class="tarjeta indicador ind-ganado">
-        <span class="indicador-icono"><svg class="ico" aria-hidden="true"><use href="#i-trofeo" /></svg></span>
-        <span><span class="indicador-valor">@lista.Count(p => p.Etapa == "CERRADO_GANADO")</span><span class="indicador-texto">Ganados @alcance</span></span>
-    </div>
-</div>
+}
 
 <form method="get" asp-action="Index" class="filtros tarjeta">
     <div>
@@ -103,8 +122,8 @@ else
                                 <span class="avatar @Presentacion.ClaseAvatar(p.Id)" aria-hidden="true">@Presentacion.Iniciales(p.Nombre)</span>
                                 <div class="persona-datos">
                                     <a asp-action="Detalle" asp-route-id="@p.Id" class="enlace-fuerte">@Presentacion.Nombre(p.Nombre)</a>
-                                    <span class="chip chip-canal" style="width: fit-content; margin-top: .2rem">
-                                        <svg class="ico" aria-hidden="true"><use href="@(p.Canal == "TELEGRAM" ? "#i-enviar" : "#i-globo")" /></svg>@Etiquetas.TextoCanal(p.Canal)
+                                    <span class="@Etiquetas.ClaseCanal(p.Canal)" style="width: fit-content; margin-top: .2rem">
+                                        <svg class="ico" aria-hidden="true"><use href="@Etiquetas.IconoCanal(p.Canal)" /></svg>@Etiquetas.TextoCanal(p.Canal)
                                     </span>
                                 </div>
                             </div>
