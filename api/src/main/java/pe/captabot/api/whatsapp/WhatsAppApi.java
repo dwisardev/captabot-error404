@@ -141,6 +141,11 @@ public class WhatsAppApi {
         };
     }
 
+    /** WHATSAPP_PHONE_NUMBER_ID: número de Meta que atiende el bot; vacío si no se fijó. */
+    String numeroIdMeta() {
+        return metaNumeroId;
+    }
+
     String verificacionMeta() {
         return metaVerificacion;
     }

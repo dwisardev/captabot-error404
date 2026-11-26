@@ -189,6 +189,31 @@ class WhatsAppBotTest {
     }
 
     @Test
+    void metaSoloAtiendeLosMensajesDirigidosAlNumeroDelBot() {
+        WhatsAppFalso propio = new WhatsAppFalso() {
+            @Override
+            String numeroIdMeta() {
+                return "111";
+            }
+        };
+        WhatsAppBot filtrado = new WhatsAppBot(propio,
+                new ConversacionService(prospectos, new PreguntasAzure("", "", ""), new PreguntasLocales()),
+                Runnable::run);
+
+        filtrado.recibirMeta(notificacionPara("222", textoMeta("m1", "Hola")));
+        filtrado.recibirMeta(notificacionMeta(textoMeta("m2", "Hola")));
+        assertThat(propio.enviados).isEmpty();
+
+        filtrado.recibirMeta(notificacionPara("111", textoMeta("m3", "Hola")));
+        assertThat(propio.enviados).hasSize(1);
+    }
+
+    private static Map<String, Object> notificacionPara(String numeroId, Map<String, Object> mensaje) {
+        return Map.of("entry", List.of(Map.of("changes", List.of(Map.of("value",
+                Map.of("metadata", Map.of("phone_number_id", numeroId), "messages", List.of(mensaje)))))));
+    }
+
+    @Test
     void metaAvisaQueSoloEntiendeTexto() {
         bot.recibirMeta(notificacionMeta(Map.of("from", CLIENTE, "id", "m9", "type", "image", "image", Map.of("id", "x"))));
 

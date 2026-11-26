@@ -92,9 +92,9 @@ public class WhatsAppBot implements DisposableBean {
         encolar(mensaje(campos));
     }
 
-    /** Webhook de Meta: recibe la notificación y deja en cola cada mensaje nuevo. */
+    /** Webhook de Meta: recibe la notificación y deja en cola cada mensaje nuevo dirigido al número del bot. */
     public void recibirMeta(Map<String, Object> notificacion) {
-        mensajesMeta(notificacion).forEach(this::encolar);
+        mensajesMeta(notificacion, api.numeroIdMeta()).forEach(this::encolar);
     }
 
     /** Deja el mensaje en cola; el proveedor puede reenviar el mismo, y se atiende una sola vez. */
@@ -186,15 +186,20 @@ public class WhatsAppBot implements DisposableBean {
         return new MensajeEntrante(id == null || id.isBlank() ? null : id, de, campos.get("Body"), null);
     }
 
-    /** Meta: extrae los mensajes de la notificación (entry → changes → value → messages). */
-    static List<MensajeEntrante> mensajesMeta(Map<String, Object> notificacion) {
+    /**
+     * Meta: extrae los mensajes de la notificación (entry → changes → value → messages). El webhook de la app recibe
+     * los eventos de todos sus números: si se fijó numeroPropio (WHATSAPP_PHONE_NUMBER_ID), solo se leen los
+     * mensajes dirigidos a él (value → metadata → phone_number_id).
+     */
+    static List<MensajeEntrante> mensajesMeta(Map<String, Object> notificacion, String numeroPropio) {
         List<MensajeEntrante> resultado = new ArrayList<>();
         for (Object entrada : lista(notificacion == null ? null : notificacion.get("entry"))) {
             if (!(entrada instanceof Map<?, ?> e)) {
                 continue;
             }
             for (Object cambio : lista(e.get("changes"))) {
-                if (!(cambio instanceof Map<?, ?> c) || !(c.get("value") instanceof Map<?, ?> valor)) {
+                if (!(cambio instanceof Map<?, ?> c) || !(c.get("value") instanceof Map<?, ?> valor)
+                        || !esPara(valor, numeroPropio)) {
                     continue;
                 }
                 for (Object m : lista(valor.get("messages"))) {
@@ -205,6 +210,11 @@ public class WhatsAppBot implements DisposableBean {
             }
         }
         return resultado;
+    }
+
+    private static boolean esPara(Map<?, ?> valor, String numeroPropio) {
+        return numeroPropio.isEmpty()
+                || valor.get("metadata") instanceof Map<?, ?> datos && numeroPropio.equals(datos.get("phone_number_id"));
     }
 
     private static MensajeEntrante leerMeta(Map<?, ?> mensaje, String de) {
