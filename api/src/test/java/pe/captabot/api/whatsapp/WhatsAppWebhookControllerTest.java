@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.client.RestClient;
 
 import java.util.Map;
 
@@ -32,7 +33,7 @@ class WhatsAppWebhookControllerTest {
     @BeforeEach
     void preparar() {
         bot = mock(WhatsAppBot.class);
-        WhatsAppApi api = new WhatsAppApi("AC123", TOKEN, "whatsapp:+14155238886", URL);
+        WhatsAppApi api = new WhatsAppApi("twilio", "AC123", TOKEN, "whatsapp:+14155238886", URL, "", "", "", "", "", RestClient.builder());
         mvc = MockMvcBuilders.standaloneSetup(new WhatsAppWebhookController(api, bot)).build();
     }
 
@@ -83,19 +84,93 @@ class WhatsAppWebhookControllerTest {
     }
 
     @Test
-    void yaNoExisteLaVerificacionGetDeMeta() throws Exception {
+    void conTwilioNoExisteLaVerificacionGetDeMeta() throws Exception {
         mvc.perform(get("/api/whatsapp/webhook").param("hub.mode", "subscribe").param("hub.challenge", "1"))
-                .andExpect(status().isMethodNotAllowed());
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void conTwilioUnJsonDeMetaSeRechaza() throws Exception {
+        mvc.perform(post("/api/whatsapp/webhook").contentType(MediaType.APPLICATION_JSON).content("{\"entry\":[]}")
+                .header("X-Hub-Signature-256", "sha256=00")).andExpect(status().isUnsupportedMediaType());
+
+        verify(bot, never()).recibirMeta(anyMap());
+    }
+
+    // ------------------------------------------------------------------ Meta
+
+    private static final String CUERPO_META = "{\"entry\":[]}";
+
+    private MockMvc mvcMeta() {
+        WhatsAppApi api = new WhatsAppApi("meta", "", "", "", "", "tok", "999", "v26.0", "verif-123", "secreto-app",
+                RestClient.builder());
+        return MockMvcBuilders.standaloneSetup(new WhatsAppWebhookController(api, bot)).build();
+    }
+
+    private static String firmaMeta(String secreto, String cuerpo) throws Exception {
+        javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+        mac.init(new javax.crypto.spec.SecretKeySpec(secreto.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"));
+        return "sha256=" + java.util.HexFormat.of().formatHex(mac.doFinal(cuerpo.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void metaDevuelveElRetoSiElTokenCoincide() throws Exception {
+        mvcMeta().perform(get("/api/whatsapp/webhook").param("hub.mode", "subscribe")
+                        .param("hub.verify_token", "verif-123").param("hub.challenge", "98765"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string("98765"));
+        mvcMeta().perform(get("/api/whatsapp/webhook").param("hub.mode", "subscribe")
+                        .param("hub.verify_token", "otro").param("hub.challenge", "98765"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void metaAceptaUnaNotificacionConFirmaValida() throws Exception {
+        mvcMeta().perform(post("/api/whatsapp/webhook").contentType(MediaType.APPLICATION_JSON).content(CUERPO_META)
+                        .header("X-Hub-Signature-256", firmaMeta("secreto-app", CUERPO_META)))
+                .andExpect(status().isOk());
+
+        verify(bot).recibirMeta(anyMap());
+    }
+
+    @Test
+    void metaRechazaUnaFirmaIncorrectaOAusente() throws Exception {
+        mvcMeta().perform(post("/api/whatsapp/webhook").contentType(MediaType.APPLICATION_JSON).content(CUERPO_META)
+                        .header("X-Hub-Signature-256", firmaMeta("otro", CUERPO_META)))
+                .andExpect(status().isUnauthorized());
+        mvcMeta().perform(post("/api/whatsapp/webhook").contentType(MediaType.APPLICATION_JSON).content(CUERPO_META))
+                .andExpect(status().isUnauthorized());
+
+        verify(bot, never()).recibirMeta(anyMap());
+    }
+
+    @Test
+    void conMetaUnFormularioDeTwilioSeRechaza() throws Exception {
+        mvcMeta().perform(post("/api/whatsapp/webhook").contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .param("From", "whatsapp:+51955777888")).andExpect(status().isUnsupportedMediaType());
+
+        verify(bot, never()).recibir(anyMap());
+    }
+
+    @Test
+    void metaSinClaveSecretaElWebhookEstaApagado() throws Exception {
+        WhatsAppApi sinSecreto = new WhatsAppApi("meta", "", "", "", "", "tok", "999", "v26.0", "verif-123", "",
+                RestClient.builder());
+        MockMvc mvcSinSecreto = MockMvcBuilders.standaloneSetup(new WhatsAppWebhookController(sinSecreto, bot)).build();
+
+        mvcSinSecreto.perform(post("/api/whatsapp/webhook").contentType(MediaType.APPLICATION_JSON).content(CUERPO_META))
+                .andExpect(status().isNotFound());
+        assertThat(WhatsAppWebhookController.firmaMetaValida(new byte[0], CUERPO_META.getBytes(), "sha256=00")).isFalse();
     }
 
     @Test
     void sinAuthTokenElWebhookEstaApagado() throws Exception {
-        WhatsAppApi apagado = new WhatsAppApi("", "", "whatsapp:+", "");
+        WhatsAppApi apagado = new WhatsAppApi("twilio", "", "", "whatsapp:+", "", "", "", "", "", "", RestClient.builder());
         MockMvc sinWebhook = MockMvcBuilders.standaloneSetup(new WhatsAppWebhookController(apagado, bot)).build();
 
         sinWebhook.perform(post("/api/whatsapp/webhook").contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .param("From", "x")).andExpect(status().isNotFound());
-        assertThat(WhatsAppWebhookController.firmaValida("", URL, CAMPOS, "x")).isFalse();
+        assertThat(WhatsAppWebhookController.firmaTwilioValida("", URL, CAMPOS, "x")).isFalse();
         verify(bot, never()).recibir(any());
     }
 

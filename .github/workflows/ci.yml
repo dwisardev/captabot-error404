@@ -141,7 +141,7 @@ jobs:
       - name: Iniciar la API
         run: |
           # Igual que en una laptop: la API lee el archivo .env de la raíz del proyecto
-          printf 'CAPTABOT_RECORDATORIO_MINUTOS=7\nTELEGRAM_CODIGO_VENTAS=codigo-ci\nTWILIO_AUTH_TOKEN=token-ci\nTWILIO_WEBHOOK_URL=https://ci.example.com/api/whatsapp/webhook\n' > .env
+          printf 'CAPTABOT_RECORDATORIO_MINUTOS=7\nTELEGRAM_CODIGO_VENTAS=codigo-ci\nWHATSAPP_PROVEEDOR=twilio\nTWILIO_AUTH_TOKEN=token-ci\nTWILIO_WEBHOOK_URL=https://ci.example.com/api/whatsapp/webhook\n' > .env
           nohup java -jar api/target/captabot-api.jar > api.log 2>&1 &
           for i in $(seq 1 60); do
             curl -fs "$API/api/health" && exit 0
@@ -161,7 +161,7 @@ jobs:
           echo "$estado" | jq -e '.telegram == "apagado" and .automatizacion.avisosVendedores == "apagado" and .automatizacion.vendedoresVinculados == 0'
           echo "3. La página Automatización del panel tiene sus datos"
           curl -fs -H "X-API-Key: $CAPTABOT_API_KEY" "$API/api/automatizacion" | tee /dev/stderr \
-            | jq -e '.whatsappWebhook == "activo" and .whatsapp == "apagado" and .codigoConfigurado == true and (.vendedores | length) == 0 and .enviadosHoy.avisos == 0'
+            | jq -e '.whatsappWebhook == "activo" and .whatsapp == "apagado" and .whatsappProveedor == "twilio" and .codigoConfigurado == true and (.vendedores | length) == 0 and .enviadosHoy.avisos == 0'
           code=$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "X-API-Key: $CAPTABOT_API_KEY" "$API/api/automatizacion/vendedores/123")
           test "$code" = "404"
 

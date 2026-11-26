@@ -40,6 +40,7 @@ public class EstadoController {
         estado.put("preguntasFrecuentes", azure.estaConfigurado() ? "azure-ai-language" : "local");
         estado.put("telegram", telegram.estaConfigurado() ? "activo" : "apagado");
         estado.put("whatsapp", whatsapp.estaConfigurado() ? "activo" : "apagado");
+        estado.put("whatsappProveedor", whatsapp.proveedor().nombre());
         estado.put("automatizacion", automatizacion);
         return estado;
     }

@@ -31,7 +31,7 @@ class WhatsAppBotTest {
         final List<Enviado> enviados = new ArrayList<>();
 
         WhatsAppFalso() {
-            super("AC123", "tok", "whatsapp:+14155238886", "");
+            super("twilio", "AC123", "tok", "whatsapp:+14155238886", "", "", "", "", "", "", org.springframework.web.client.RestClient.builder());
         }
 
         @Override
@@ -133,5 +133,65 @@ class WhatsAppBotTest {
     void usaElNumeroLocalSiEsPeruano() {
         assertThat(WhatsAppBot.numeroLocal("51955777888")).isEqualTo("955777888");
         assertThat(WhatsAppBot.numeroLocal("5491112345678")).isEqualTo("5491112345678");
+    }
+
+    // ------------------------------------------------------------------ formato de Meta (botones y listas)
+
+    private static Map<String, Object> notificacionMeta(Map<String, Object> mensaje) {
+        return Map.of("object", "whatsapp_business_account", "entry", List.of(Map.of("changes", List.of(
+                Map.of("field", "messages", "value", Map.of("messaging_product", "whatsapp",
+                        "messages", List.of(mensaje)))))));
+    }
+
+    private static Map<String, Object> textoMeta(String id, String texto) {
+        return Map.of("from", CLIENTE, "id", id, "type", "text", "text", Map.of("body", texto));
+    }
+
+    private static Map<String, Object> botonMeta(String id, String opcion, String titulo) {
+        return Map.of("from", CLIENTE, "id", id, "type", "interactive",
+                "interactive", Map.of("type", "button_reply", "button_reply", Map.of("id", opcion, "title", titulo)));
+    }
+
+    private static Map<String, Object> listaMeta(String id, String opcion, String titulo) {
+        return Map.of("from", CLIENTE, "id", id, "type", "interactive",
+                "interactive", Map.of("type", "list_reply", "list_reply", Map.of("id", opcion, "title", titulo)));
+    }
+
+    @Test
+    void metaRegistraAlProspectoConBotonesYLista() {
+        bot.recibirMeta(notificacionMeta(textoMeta("m1", "Quiero cotizar")));
+        bot.recibirMeta(notificacionMeta(textoMeta("m2", "Sí, acepto")));
+        bot.recibirMeta(notificacionMeta(textoMeta("m3", "Rosa Vega")));
+        assertThat(whatsapp.ultimo().opciones()).containsExactly(WhatsAppBot.USAR_NUMERO);
+
+        bot.recibirMeta(notificacionMeta(botonMeta("m4", "op:0", "📱 Usar este número")));
+        bot.recibirMeta(notificacionMeta(textoMeta("m5", "Diseño web")));
+        bot.recibirMeta(notificacionMeta(textoMeta("m6", "3000")));
+        // La urgencia llega como fila de una lista: el título viene recortado, el id indica la opción
+        bot.recibirMeta(notificacionMeta(listaMeta("m7", "op:0", "Alta: esta semana")));
+        assertThat(whatsapp.ultimo().texto()).contains("Revisa tus datos", "955777888");
+        bot.recibirMeta(notificacionMeta(botonMeta("m8", "op:0", "Sí, registrar")));
+
+        ArgumentCaptor<ProspectoRequest> datos = ArgumentCaptor.forClass(ProspectoRequest.class);
+        verify(prospectos).registrar(datos.capture(), eq(ConversacionService.CANAL_WHATSAPP), eq(CLIENTE));
+        assertThat(datos.getValue().telefono()).isEqualTo("955777888");
+        assertThat(datos.getValue().urgencia()).isEqualTo("ALTA");
+    }
+
+    @Test
+    void metaIgnoraLosMensajesRepetidosYLasNotificacionesSinMensajes() {
+        bot.recibirMeta(notificacionMeta(textoMeta("m1", "Hola")));
+        bot.recibirMeta(notificacionMeta(textoMeta("m1", "Hola")));
+        bot.recibirMeta(Map.of("entry", List.of(Map.of("changes", List.of(Map.of("value",
+                Map.of("statuses", List.of(Map.of("id", "s1", "status", "read")))))))));
+
+        assertThat(whatsapp.enviados).hasSize(1);
+    }
+
+    @Test
+    void metaAvisaQueSoloEntiendeTexto() {
+        bot.recibirMeta(notificacionMeta(Map.of("from", CLIENTE, "id", "m9", "type", "image", "image", Map.of("id", "x"))));
+
+        assertThat(whatsapp.ultimo().texto()).isEqualTo(WhatsAppBot.SOLO_TEXTO);
     }
 }

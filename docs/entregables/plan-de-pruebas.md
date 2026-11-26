@@ -16,7 +16,7 @@ Comprobar que CaptaBot cumple los criterios de aceptación de las 13 historias d
 | API Java (Spring Boot) | Reglas de negocio, validaciones, seguridad con clave, respuestas HTTP | Carga y estrés |
 | Panel .NET | Inicio de sesión, permisos, pantallas, filtros, exportación a Excel | Compatibilidad con navegadores antiguos |
 | Asistente (chat + Azure AI Language) | Preguntas frecuentes, captación de datos, validaciones y registro del prospecto | Calidad de las respuestas de Azure fuera de las frases cargadas |
-| Canal de WhatsApp | Webhook de Twilio (firma X-Twilio-Signature), conversación con opciones numeradas, con WhatsApp simulado | Entrega real por Twilio (se prueba a mano, W06) |
+| Canal de WhatsApp | Webhook de Meta (verificación y firma X-Hub-Signature-256) y de Twilio (X-Twilio-Signature), conversación con botones/listas (Meta) u opciones numeradas (Twilio), con WhatsApp simulado | Entrega real por Meta o Twilio (se prueba a mano, W06) |
 | Automatización por Telegram (HU13) | Vínculo de vendedores, avisos, recordatorios y seguimiento, con un Telegram simulado | Entrega real de Telegram (se prueba a mano, N07) |
 
 ## 3. Tipos de prueba y herramientas
@@ -134,5 +134,5 @@ esperado, resultado obtenido y captura. La corrección se sube en un commit con 
 | A10 con el bot real de Telegram | Pendiente: crear el bot con @BotFather |
 | Automatización (N01 a N06, N08 y N09) | Automatizados con JUnit y en el CI |
 | WhatsApp (W01 a W05) | Automatizados con JUnit y con un webhook simulado en el CI |
-| W06 con el Sandbox de WhatsApp de Twilio | Pendiente: configurar Twilio, ngrok y TWILIO_WEBHOOK_URL |
+| W06 con el Test Number de Meta (o el Sandbox de Twilio) | Pendiente: pegar token y clave en el .env, registrar el webhook con ngrok |
 | N07 demostración real | Pendiente: probar con el bot real y tiempos cortos |

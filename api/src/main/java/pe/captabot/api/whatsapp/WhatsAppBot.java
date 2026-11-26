@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import pe.captabot.api.chat.ConversacionService;
 import pe.captabot.api.chat.RespuestaChat;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,9 +21,9 @@ import java.util.concurrent.Executors;
 
 /**
  * Canal de WhatsApp del asistente: cada número sigue la misma conversación que la página web y Telegram.
- * Las opciones se muestran numeradas (el Sandbox de Twilio no tiene botones) y el cliente puede responder con el
- * número; al pedir el celular se ofrece «Usar este número». Los mensajes llegan por el webhook de Twilio y se
- * atienden en orden, en un hilo aparte, para responder 200 enseguida.
+ * Con Meta las opciones salen como botones o lista; con Twilio (Sandbox, sin botones) salen numeradas y el cliente
+ * responde con el número. Al pedir el celular se ofrece «Usar este número». Los mensajes llegan por el webhook
+ * (formato de Meta o de Twilio) y se atienden en orden, en un hilo aparte, para responder 200 enseguida.
  */
 @Service
 public class WhatsAppBot implements DisposableBean {
@@ -33,10 +34,13 @@ public class WhatsAppBot implements DisposableBean {
 
     private static final Logger log = LoggerFactory.getLogger(WhatsAppBot.class);
 
-    /** Mensaje recibido de WhatsApp: MessageSid, número del cliente (solo dígitos) y texto (Body). */
-    record MensajeEntrante(String id, String de, String texto) {
+    /**
+     * Mensaje recibido de WhatsApp: id del mensaje, número del cliente (solo dígitos) y texto. idOpcion es el id
+     * del botón o de la fila elegida (solo Meta), si eligió una.
+     */
+    record MensajeEntrante(String id, String de, String texto, String idOpcion) {
         boolean entendible() {
-            return texto != null && !texto.isBlank();
+            return (texto != null && !texto.isBlank()) || idOpcion != null;
         }
     }
 
@@ -83,9 +87,18 @@ public class WhatsAppBot implements DisposableBean {
         }
     }
 
-    /** Recibe los campos del webhook de Twilio y deja en cola el mensaje (Twilio puede reintentar el mismo). */
+    /** Webhook de Twilio: recibe los campos del formulario y deja en cola el mensaje. */
     public void recibir(Map<String, String> campos) {
-        MensajeEntrante mensaje = mensaje(campos);
+        encolar(mensaje(campos));
+    }
+
+    /** Webhook de Meta: recibe la notificación y deja en cola cada mensaje nuevo. */
+    public void recibirMeta(Map<String, Object> notificacion) {
+        mensajesMeta(notificacion).forEach(this::encolar);
+    }
+
+    /** Deja el mensaje en cola; el proveedor puede reenviar el mismo, y se atiende una sola vez. */
+    private void encolar(MensajeEntrante mensaje) {
         if (mensaje == null || (mensaje.id() != null && !recibidos.add(mensaje.id()))) {
             return;
         }
@@ -104,7 +117,7 @@ public class WhatsAppBot implements DisposableBean {
             api.enviar(de, SOLO_TEXTO, List.of());
             return;
         }
-        String texto = opcionElegida(de, mensaje.texto().trim());
+        String texto = opcionElegida(de, mensaje);
         if (USAR_NUMERO.equals(texto)) {
             texto = numeroLocal(de);
         }
@@ -121,16 +134,35 @@ public class WhatsAppBot implements DisposableBean {
         }
     }
 
-    /** Si el cliente respondió con el número de una opción mostrada («2»), usa el texto de esa opción. */
-    private String opcionElegida(String de, String texto) {
+    /**
+     * Convierte la respuesta en el texto de la opción mostrada: «op:N» (botón o fila de Meta) o el número escrito
+     * («2», con Twilio). Si no corresponde a ninguna opción, usa el texto recibido.
+     */
+    private String opcionElegida(String de, MensajeEntrante mensaje) {
         List<String> opciones = ultimasOpciones.getOrDefault(de, List.of());
-        if (!opciones.isEmpty() && texto.matches("\\d{1,2}")) {
+        String texto = mensaje.texto() == null ? "" : mensaje.texto().trim();
+        String id = mensaje.idOpcion();
+        if (id != null && id.startsWith("op:")) {
+            Integer posicion = posicion(id.substring(3));
+            if (posicion != null && posicion >= 0 && posicion < opciones.size()) {
+                return opciones.get(posicion);
+            }
+        }
+        if (id == null && !opciones.isEmpty() && texto.matches("\\d{1,2}")) {
             int posicion = Integer.parseInt(texto) - 1;
             if (posicion >= 0 && posicion < opciones.size()) {
                 return opciones.get(posicion);
             }
         }
         return texto;
+    }
+
+    private static Integer posicion(String valor) {
+        try {
+            return Integer.parseInt(valor);
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     /** 51987654321 → 987654321 (celular peruano); otros números se dejan igual. */
@@ -141,7 +173,7 @@ public class WhatsAppBot implements DisposableBean {
         return waId == null ? "" : waId;
     }
 
-    /** Lee From («whatsapp:+51...»), Body y MessageSid del formulario de Twilio; null si no trae remitente. */
+    /** Twilio: lee From («whatsapp:+51...»), Body y MessageSid del formulario; null si no trae remitente. */
     static MensajeEntrante mensaje(Map<String, String> campos) {
         if (campos == null) {
             return null;
@@ -151,6 +183,54 @@ public class WhatsAppBot implements DisposableBean {
             return null;
         }
         String id = campos.get("MessageSid");
-        return new MensajeEntrante(id == null || id.isBlank() ? null : id, de, campos.get("Body"));
+        return new MensajeEntrante(id == null || id.isBlank() ? null : id, de, campos.get("Body"), null);
+    }
+
+    /** Meta: extrae los mensajes de la notificación (entry → changes → value → messages). */
+    static List<MensajeEntrante> mensajesMeta(Map<String, Object> notificacion) {
+        List<MensajeEntrante> resultado = new ArrayList<>();
+        for (Object entrada : lista(notificacion == null ? null : notificacion.get("entry"))) {
+            if (!(entrada instanceof Map<?, ?> e)) {
+                continue;
+            }
+            for (Object cambio : lista(e.get("changes"))) {
+                if (!(cambio instanceof Map<?, ?> c) || !(c.get("value") instanceof Map<?, ?> valor)) {
+                    continue;
+                }
+                for (Object m : lista(valor.get("messages"))) {
+                    if (m instanceof Map<?, ?> mensaje && mensaje.get("from") instanceof String de) {
+                        resultado.add(leerMeta(mensaje, WhatsAppApi.soloDigitos(de)));
+                    }
+                }
+            }
+        }
+        return resultado;
+    }
+
+    private static MensajeEntrante leerMeta(Map<?, ?> mensaje, String de) {
+        String id = mensaje.get("id") instanceof String i ? i : null;
+        Object tipo = mensaje.get("type");
+        if ("text".equals(tipo) && mensaje.get("text") instanceof Map<?, ?> t && t.get("body") instanceof String cuerpo) {
+            return new MensajeEntrante(id, de, cuerpo, null);
+        }
+        if ("interactive".equals(tipo) && mensaje.get("interactive") instanceof Map<?, ?> interactivo) {
+            Object elegido = interactivo.get("button_reply") != null
+                    ? interactivo.get("button_reply") : interactivo.get("list_reply");
+            if (elegido instanceof Map<?, ?> opcion) {
+                return new MensajeEntrante(id, de, texto(opcion.get("title")), texto(opcion.get("id")));
+            }
+        }
+        if ("button".equals(tipo) && mensaje.get("button") instanceof Map<?, ?> boton) {
+            return new MensajeEntrante(id, de, texto(boton.get("text")), null);
+        }
+        return new MensajeEntrante(id, de, null, null);
+    }
+
+    private static List<?> lista(Object valor) {
+        return valor instanceof List<?> l ? l : List.of();
+    }
+
+    private static String texto(Object valor) {
+        return valor instanceof String s ? s : null;
     }
 }

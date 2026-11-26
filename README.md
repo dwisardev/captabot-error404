@@ -49,7 +49,7 @@ o el pull request y aparecerá en la tarea, por ejemplo:
 | Integración continua | GitHub Actions: BD, API, panel y prueba de punta a punta |
 | Asistente virtual | Listo: chat en la página web y bot de Telegram, con preguntas frecuentes y captación de datos; Azure AI Language opcional (gratis) |
 | Automatización (HU13) | Listo: avisos de prospectos nuevos al Telegram de los vendedores, recordatorios de los que siguen sin contactar y seguimiento al cliente de Telegram o WhatsApp |
-| Canal de WhatsApp | Listo: mismo flujo del asistente por WhatsApp con el Sandbox de WhatsApp de Twilio (guía en `asistente/README.md`, sección 8) |
+| Canal de WhatsApp | Listo: mismo flujo del asistente por WhatsApp con el número de prueba gratis de Meta o con el Sandbox de Twilio (`WHATSAPP_PROVEEDOR`) (guía en `asistente/README.md`, sección 8) |
 
 ## Cómo ejecutarlo en local
 

@@ -14,7 +14,7 @@ import java.security.MessageDigest;
 
 /**
  * Exige la cabecera X-API-Key en /api/** cuando captabot.api-key tiene valor. Quedan libres /api/health y
- * /api/chat/**, que usa el navegador del cliente, y /api/whatsapp/**, que valida la firma de Twilio. El panel y las integraciones envían la clave.
+ * /api/chat/**, que usa el navegador del cliente, y /api/whatsapp/**, que valida la firma de su proveedor (Meta o Twilio). El panel y las integraciones envían la clave.
  */
 @Component
 public class FiltroClaveApi extends OncePerRequestFilter {
