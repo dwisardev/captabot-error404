@@ -11,3 +11,7 @@ api/target/
 .vscode/
 *.iml
 .DS_Store
+
+# Logs locales de la API y el panel
+api.log
+panel.log

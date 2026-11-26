@@ -194,56 +194,34 @@ Pongan tiempos cortos en el `.env` (por ejemplo `CAPTABOT_RECORDATORIO_MINUTOS=1
 La revisión de pendientes corre cada minuto. Si Telegram no está configurado, nada de esto se activa y el
 resto del sistema funciona igual.
 
-## 8. Canal de WhatsApp (número de prueba de Meta, gratis)
+## 8. Canal de WhatsApp (Twilio, Sandbox de WhatsApp)
 
-El cliente conversa con CaptaBot por WhatsApp con el mismo flujo de la página web y Telegram: las opciones
-salen como botones o como lista y, cuando pide el celular, basta tocar **📱 Usar este número**. El prospecto
-llega al panel con el canal «WhatsApp» y el aviso al equipo de ventas llega por Telegram (sección 7).
+El cliente conversa con CaptaBot por WhatsApp con el mismo flujo de la página web y Telegram. El Sandbox no tiene
+botones: las opciones salen numeradas y el cliente responde con el número («1») o escribe su respuesta. El
+prospecto llega al panel con el canal «WhatsApp» y el aviso al equipo de ventas llega por Telegram (sección 7).
 
-### Costos
-
-| Opción | Costo |
-|---|---|
-| Número de prueba de Meta (para el curso) | Gratis; solo puede conversar con hasta 5 celulares que registren |
-| Número real de la empresa | Desde el 1 de octubre de 2026, las respuestas se cobran después de 1 000 gratis al mes por número; los mensajes que inicia la empresa (plantillas) siempre se cobran |
-
-WhatsApp solo permite escribir libremente al cliente dentro de las 24 horas desde su último mensaje. Por eso
-el seguimiento automático por WhatsApp solo se envía si `CAPTABOT_SEGUIMIENTO_MINUTOS` es menor que 1380
-(23 horas); con el valor por defecto (1440) no se envía y queda para el vendedor.
+Cada celular debe unirse antes al Sandbox enviando al número del Sandbox el código «join ...» que muestra la consola
+de Twilio (la sesión dura 72 horas). El seguimiento automático solo llega dentro de la ventana de 24 horas, así que
+con `CAPTABOT_SEGUIMIENTO_MINUTOS` menor que 1380 se envía; con el valor por defecto (1440) queda para el vendedor.
 
 ### Activarlo
 
-1. En **developers.facebook.com** creen una app de tipo empresa y agréguenle el producto **WhatsApp**. En
-   **Configuración de la API** Meta les da un número de prueba, su **Phone number ID** y un **token de acceso
-   temporal** (dura 24 horas).
-2. En esa misma pantalla agreguen como destinatarios los celulares del equipo (hasta 5); a cada uno le llega
-   un código para confirmarlo.
-3. Completen el `.env`:
+1. En **console.twilio.com** copien el **Account SID** y el **Auth Token**, y en **Messaging → Try it out → Send a
+   WhatsApp message** el número del Sandbox.
+2. Completen el `.env`:
 
    ```bash
-   WHATSAPP_TOKEN=EAAG...            # token de acceso
-   WHATSAPP_PHONE_NUMBER_ID=1234...  # Phone number ID (no es el número de teléfono)
-   WHATSAPP_VERIFY_TOKEN=captabot-wa # lo inventan ustedes
-   WHATSAPP_APP_SECRET=abcd...       # Configuración de la app → Básica → Clave secreta
+   TWILIO_ACCOUNT_SID=AC...
+   TWILIO_AUTH_TOKEN=...
+   TWILIO_WHATSAPP_FROM=whatsapp:+14155238886   # número del Sandbox
+   TWILIO_WEBHOOK_URL=https://algo.ngrok-free.dev/api/whatsapp/webhook
    ```
 
-4. Abran un túnel para que Meta llegue a su laptop. Con **ngrok** (gratis, con un dominio fijo por cuenta):
+3. Abran un túnel con `ngrok http 8080` y usen su dirección en `TWILIO_WEBHOOK_URL`.
+4. En Twilio, **Sandbox settings → When a message comes in**: la misma URL, método **POST**.
+5. Reinicien la API. En `/api/health` debe decir `"whatsapp": "activo"`. Escríbanle «Hola» al Sandbox.
 
-   ```bash
-   sudo snap install ngrok
-   ngrok config add-authtoken SU_TOKEN_DE_NGROK
-   ngrok http 8080
-   ```
-
-   ngrok muestra una dirección como `https://algo.ngrok-free.dev`, que no cambia entre reinicios.
-5. En Meta, en **WhatsApp → Configuración → Webhook**, pongan la URL
-   `https://algo.ngrok-free.dev/api/whatsapp/webhook` y el mismo `WHATSAPP_VERIFY_TOKEN`; toquen
-   **Verificar y guardar** y suscríbanse al campo **messages**.
-6. Reinicien la API. En `/api/health` debe decir `"whatsapp": "activo"`. Desde un celular registrado,
-   escriban «Hola» al número de prueba.
-
-El token temporal vence cada 24 horas: si deja de responder, generen uno nuevo y actualicen el `.env`. Para
-no renovarlo, se puede crear un usuario del sistema con token permanente en el administrador comercial de Meta.
-
-**Seguridad:** el webhook no pide la clave de la API porque lo llama Meta, pero solo acepta mensajes con la
-firma de Meta (`WHATSAPP_APP_SECRET`). Sin `WHATSAPP_VERIFY_TOKEN`, el webhook queda apagado.
+**Seguridad:** el webhook (`POST /api/whatsapp/webhook`, formulario `application/x-www-form-urlencoded` con `From`,
+`Body` y `MessageSid`) no pide la clave de la API porque lo llama Twilio, pero valida la cabecera
+`X-Twilio-Signature` con `TWILIO_AUTH_TOKEN` contra `TWILIO_WEBHOOK_URL`; si no coincide responde 403. Sin
+`TWILIO_AUTH_TOKEN` el webhook queda apagado. Las respuestas se envían con la API REST de Twilio (Messages).

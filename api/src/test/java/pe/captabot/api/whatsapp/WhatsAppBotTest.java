@@ -3,7 +3,6 @@ package pe.captabot.api.whatsapp;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.web.client.RestClient;
 import pe.captabot.api.chat.ConversacionService;
 import pe.captabot.api.chat.PreguntasAzure;
 import pe.captabot.api.chat.PreguntasLocales;
@@ -32,7 +31,7 @@ class WhatsAppBotTest {
         final List<Enviado> enviados = new ArrayList<>();
 
         WhatsAppFalso() {
-            super("tok", "999", "v26.0", "verif", "", RestClient.builder());
+            super("AC123", "tok", "whatsapp:+14155238886", "");
         }
 
         @Override
@@ -58,29 +57,14 @@ class WhatsAppBotTest {
         bot = new WhatsAppBot(whatsapp, chat, Runnable::run);
     }
 
-    private static Map<String, Object> notificacion(Map<String, Object> mensaje) {
-        return Map.of("object", "whatsapp_business_account", "entry", List.of(Map.of("changes", List.of(
-                Map.of("field", "messages", "value", Map.of("messaging_product", "whatsapp",
-                        "messages", List.of(mensaje)))))));
-    }
-
-    private static Map<String, Object> texto(String id, String texto) {
-        return Map.of("from", CLIENTE, "id", id, "type", "text", "text", Map.of("body", texto));
-    }
-
-    private static Map<String, Object> boton(String id, String opcion, String titulo) {
-        return Map.of("from", CLIENTE, "id", id, "type", "interactive",
-                "interactive", Map.of("type", "button_reply", "button_reply", Map.of("id", opcion, "title", titulo)));
-    }
-
-    private static Map<String, Object> lista(String id, String opcion, String titulo) {
-        return Map.of("from", CLIENTE, "id", id, "type", "interactive",
-                "interactive", Map.of("type", "list_reply", "list_reply", Map.of("id", opcion, "title", titulo)));
+    /** Campos del formulario que envía Twilio al webhook. */
+    private static Map<String, String> msg(String sid, String texto) {
+        return Map.of("From", "whatsapp:+" + CLIENTE, "To", "whatsapp:+14155238886", "MessageSid", sid, "Body", texto);
     }
 
     @Test
     void saludaConElMenu() {
-        bot.recibir(notificacion(texto("m1", "Hola")));
+        bot.recibir(msg("m1", "Hola"));
 
         assertThat(whatsapp.ultimo().para()).isEqualTo(CLIENTE);
         assertThat(whatsapp.ultimo().texto()).contains("CaptaBot");
@@ -89,18 +73,18 @@ class WhatsAppBotTest {
 
     @Test
     void registraAlProspectoConElCanalYElNumeroDeWhatsapp() {
-        bot.recibir(notificacion(texto("m1", "Quiero cotizar")));
-        bot.recibir(notificacion(texto("m2", "Sí, acepto")));
-        bot.recibir(notificacion(texto("m3", "Rosa Vega")));
+        bot.recibir(msg("m1", "Quiero cotizar"));
+        bot.recibir(msg("m2", "Sí, acepto"));
+        bot.recibir(msg("m3", "Rosa Vega"));
         assertThat(whatsapp.ultimo().opciones()).containsExactly(WhatsAppBot.USAR_NUMERO);
 
-        bot.recibir(notificacion(boton("m4", "op:0", "📱 Usar este número")));
-        bot.recibir(notificacion(texto("m5", "Diseño web")));
-        bot.recibir(notificacion(texto("m6", "3000")));
-        // La urgencia llega como fila de una lista: el título viene recortado, el id indica la opción
-        bot.recibir(notificacion(lista("m7", "op:0", "Alta: esta semana")));
+        bot.recibir(msg("m4", "1"));
+        bot.recibir(msg("m5", "Diseño web"));
+        bot.recibir(msg("m6", "3000"));
+        // El cliente responde con el número de la opción (1 = Alta: esta semana)
+        bot.recibir(msg("m7", "1"));
         assertThat(whatsapp.ultimo().texto()).contains("Revisa tus datos", "955777888");
-        bot.recibir(notificacion(boton("m8", "op:0", "Sí, registrar")));
+        bot.recibir(msg("m8", "1"));
 
         ArgumentCaptor<ProspectoRequest> datos = ArgumentCaptor.forClass(ProspectoRequest.class);
         verify(prospectos).registrar(datos.capture(), eq(ConversacionService.CANAL_WHATSAPP), eq(CLIENTE));
@@ -111,26 +95,38 @@ class WhatsAppBotTest {
     }
 
     @Test
-    void ignoraLosMensajesRepetidosQueReenviaMeta() {
-        bot.recibir(notificacion(texto("m1", "Hola")));
-        bot.recibir(notificacion(texto("m1", "Hola")));
+    void ignoraLosMensajesRepetidosQueReenviaTwilio() {
+        bot.recibir(msg("m1", "Hola"));
+        bot.recibir(msg("m1", "Hola"));
 
         assertThat(whatsapp.enviados).hasSize(1);
     }
 
     @Test
     void avisaQueSoloEntiendeTexto() {
-        bot.recibir(notificacion(Map.of("from", CLIENTE, "id", "m9", "type", "image", "image", Map.of("id", "x"))));
+        bot.recibir(Map.of("From", "whatsapp:+" + CLIENTE, "MessageSid", "m9", "NumMedia", "1", "Body", ""));
 
         assertThat(whatsapp.ultimo().texto()).isEqualTo(WhatsAppBot.SOLO_TEXTO);
     }
 
     @Test
-    void ignoraLasNotificacionesSinMensajes() {
-        bot.recibir(Map.of("entry", List.of(Map.of("changes", List.of(Map.of("value",
-                Map.of("statuses", List.of(Map.of("id", "s1", "status", "read")))))))));
+    void ignoraLosCamposSinRemitente() {
+        bot.recibir(Map.of("MessageSid", "s1", "Body", "Hola"));
 
         assertThat(whatsapp.enviados).isEmpty();
+    }
+
+    @Test
+    void elNumeroQueNoEsUnaOpcionSeTrataComoTexto() {
+        bot.recibir(msg("m1", "Quiero cotizar"));
+        bot.recibir(msg("m2", "Sí, acepto"));
+        bot.recibir(msg("m3", "Rosa Vega"));
+        bot.recibir(msg("m4", "1"));
+        bot.recibir(msg("m5", "Diseño web"));
+        bot.recibir(msg("m6", "3000"));
+
+        assertThat(whatsapp.ultimo().texto()).doesNotContain("Revisa tus datos");
+        assertThat(whatsapp.ultimo().opciones()).isNotEmpty();
     }
 
     @Test
