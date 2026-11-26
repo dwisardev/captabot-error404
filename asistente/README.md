@@ -194,6 +194,11 @@ Pongan tiempos cortos en el `.env` (por ejemplo `CAPTABOT_RECORDATORIO_MINUTOS=1
 La revisión de pendientes corre cada minuto. Si Telegram no está configurado, nada de esto se activa y el
 resto del sistema funciona igual.
 
+**Botón «Escribir por WhatsApp».** Abre el chat del prospecto con un saludo ya escrito, que el vendedor revisa y
+envía. Si el `.env` tiene `CAPTABOT_URL_PUBLICA=https://algo.ngrok-free.dev`, el botón pasa antes por la API
+(`GET /api/contacto/{id}`, con enlace firmado) y un prospecto «Nuevo» queda como «Contactado» al tocarlo, aunque
+después no se envíe el mensaje. Sin esa variable solo abre WhatsApp.
+
 ## 8. Canal de WhatsApp (Meta o Twilio, un proveedor a la vez)
 
 El cliente conversa con CaptaBot por WhatsApp con el mismo flujo de la página web y Telegram. El prospecto llega

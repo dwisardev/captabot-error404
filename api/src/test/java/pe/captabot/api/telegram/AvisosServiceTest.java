@@ -57,8 +57,8 @@ class AvisosServiceTest {
     }
 
     private AvisosService crear(TelegramApi api, String codigo, long minutosSeguimiento) {
-        return new AvisosService(api, whatsapp, vendedores, prospectos, codigo, 120, minutosSeguimiento, RELOJ,
-                Runnable::run);
+        return new AvisosService(api, whatsapp, vendedores, prospectos, new EnlaceContacto("", "token"), codigo, 120,
+                minutosSeguimiento, RELOJ, Runnable::run);
     }
 
     private static Prospecto prospecto(String nombre, Calificacion calificacion, int puntaje, int minutosAtras) {

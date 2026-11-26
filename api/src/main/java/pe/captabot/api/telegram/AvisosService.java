@@ -64,6 +64,7 @@ public class AvisosService implements DisposableBean {
     private final WhatsAppApi whatsapp;
     private final AvisoTelegramRepository vendedores;
     private final ProspectoRepository prospectos;
+    private final EnlaceContacto enlaces;
     private final String codigo;
     private final long minutosRecordatorio;
     private final long minutosSeguimiento;
@@ -73,11 +74,11 @@ public class AvisosService implements DisposableBean {
 
     @Autowired
     public AvisosService(TelegramApi telegram, WhatsAppApi whatsapp, AvisoTelegramRepository vendedores,
-                         ProspectoRepository prospectos,
+                         ProspectoRepository prospectos, EnlaceContacto enlaces,
                          @Value("${captabot.avisos.codigo:}") String codigo,
                          @Value("${captabot.avisos.recordatorio-minutos:120}") String minutosRecordatorio,
                          @Value("${captabot.avisos.seguimiento-minutos:1440}") String minutosSeguimiento) {
-        this(telegram, whatsapp, vendedores, prospectos, codigo, minutos(minutosRecordatorio, 120),
+        this(telegram, whatsapp, vendedores, prospectos, enlaces, codigo, minutos(minutosRecordatorio, 120),
                 minutos(minutosSeguimiento, 1440), Clock.systemDefaultZone(), null);
     }
 
@@ -92,8 +93,9 @@ public class AvisosService implements DisposableBean {
 
     /** Para las pruebas: reloj fijo y envíos en el mismo hilo. */
     AvisosService(TelegramApi telegram, WhatsAppApi whatsapp, AvisoTelegramRepository vendedores,
-                  ProspectoRepository prospectos, String codigo, long minutosRecordatorio, long minutosSeguimiento,
-                  Clock reloj, Executor envios) {
+                  ProspectoRepository prospectos, EnlaceContacto enlaces, String codigo, long minutosRecordatorio,
+                  long minutosSeguimiento, Clock reloj, Executor envios) {
+        this.enlaces = enlaces;
         this.telegram = telegram;
         this.whatsapp = whatsapp;
         this.vendedores = vendedores;
@@ -322,8 +324,8 @@ public class AvisosService implements DisposableBean {
                 + "Si tienes otra duda, elige una opción o escríbeme aquí.";
     }
 
-    static Map<String, Object> botonWhatsApp(Prospecto p) {
-        Map<String, Object> boton = Map.of("text", "💬 Escribir por WhatsApp", "url", "https://wa.me/51" + p.getTelefono());
+    Map<String, Object> botonWhatsApp(Prospecto p) {
+        Map<String, Object> boton = Map.of("text", "💬 Escribir por WhatsApp", "url", enlaces.boton(p));
         return Map.of("inline_keyboard", List.of(List.of(boton)));
     }
 
