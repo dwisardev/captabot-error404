@@ -66,7 +66,7 @@ En el recurso creado: **Claves y punto de conexión**. En la carpeta del reposit
 como `.env` y completen:
 
 ```bash
-AZURE_LANGUAGE_ENDPOINT=https://captabot-lenguaje-404.cognitiveservices.azure.com/
+AZURE_LANGUAGE_ENDPOINT=https://SU-RECURSO.cognitiveservices.azure.com/
 AZURE_LANGUAGE_KEY=la-clave-1-del-portal
 AZURE_LANGUAGE_PROYECTO=captabot-faq
 ```
@@ -172,13 +172,13 @@ los contacta el vendedor con el botón de WhatsApp.
 1. En el archivo `.env`, inventen un código para el equipo y, si quieren, ajusten los tiempos:
 
    ```bash
-   TELEGRAM_CODIGO_VENTAS=ventas-error404
+   TELEGRAM_CODIGO_VENTAS=SU_CODIGO_DE_VENTAS
    CAPTABOT_RECORDATORIO_MINUTOS=120
    CAPTABOT_SEGUIMIENTO_MINUTOS=1440
    ```
 
 2. Reinicien la API. En `/api/health`, la sección `automatizacion` debe decir `"avisosVendedores": "activo"`.
-3. Cada vendedor abre el bot en su Telegram y escribe `/vendedor ventas-error404`. Desde ese momento recibe
+3. Cada vendedor abre el bot en su Telegram y escribe `/vendedor SU_CODIGO_DE_VENTAS`. Desde ese momento recibe
    los avisos; con `/salir` deja de recibirlos. `vendedoresVinculados` en `/api/health` muestra cuántos hay.
 
 ### Mostrarlo en la presentación
