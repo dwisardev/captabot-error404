@@ -73,16 +73,19 @@ async function enviarFormulario(pagina, boton) {
 
         await web.click(".cb-boton");
         await respuestaDelBot(web);
-        await elegir(web, "¿Cuánto cuesta?");
+        await escribir(web, "¿Cuánto cuesta?");
         await guardar(web, "02-chat-pregunta-frecuente.png");
 
         await elegir(web, "Sí");
         await elegir(web, "Sí, acepto");
         await escribir(web, "Valeria Ríos");
+        await escribir(web, "Comercial Ríos");
+        await escribir(web, "Comercio");
         await escribir(web, "945 123 678");
-        await elegir(web, "Diseño web");
+        await escribir(web, "valeria@example.com");
+        await elegir(web, "Profesional");
         await escribir(web, "3500");
-        await elegir(web, "Alta: esta semana");
+        await elegir(web, "Esta semana");
         await guardar(web, "03-chat-resumen.png");
 
         await elegir(web, "Sí, registrar");
@@ -94,7 +97,7 @@ async function enviarFormulario(pagina, boton) {
         await movil.goto(WEB, { waitUntil: "networkidle0" });
         await movil.click(".cb-boton");
         await respuestaDelBot(movil);
-        await elegir(movil, "¿Cuál es su horario?");
+        await escribir(movil, "¿Cuál es su horario?");
         await guardar(movil, "05-chat-celular.png");
 
         // ------------------------------------------------ panel administrativo
@@ -114,7 +117,7 @@ async function enviarFormulario(pagina, boton) {
         await panel.goto(detalle, { waitUntil: "networkidle0" });
         await panel.select("#etapa", "CONTACTADO");
         await enviarFormulario(panel, "form.en-linea button[type=submit]");
-        await panel.type("#contenido", "Se llamó a la clienta: necesita una tienda virtual. Enviar la cotización el viernes.");
+        await panel.type("#contenido", "Se llamó a la clienta: le interesa el plan Profesional. Enviar la cotización el viernes.");
         await enviarFormulario(panel, "form.nueva-nota button[type=submit]");
         await guardar(panel, "08-panel-detalle.png", true);
 
