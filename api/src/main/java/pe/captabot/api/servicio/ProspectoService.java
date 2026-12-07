@@ -68,6 +68,9 @@ public class ProspectoService {
         prospecto.setNombre(solicitud.nombre().trim());
         prospecto.setTelefono(solicitud.telefono().trim());
         prospecto.setServicioInteres(solicitud.servicioInteres().trim());
+        prospecto.setEmpresa(opcional(solicitud.empresa()));
+        prospecto.setRubro(opcional(solicitud.rubro()));
+        prospecto.setCorreo(opcional(solicitud.correo()));
         prospecto.setPresupuesto(solicitud.presupuesto());
         prospecto.setUrgencia(urgencia);
         prospecto.setPuntaje(resultado.puntaje());
@@ -123,6 +126,10 @@ public class ProspectoService {
     @Transactional(readOnly = true)
     public Prospecto obtener(Long id) {
         return repositorio.findById(id).orElseThrow(() -> new ProspectoNoEncontradoException(id));
+    }
+
+    private static String opcional(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.trim();
     }
 
     private static Long numero(String texto) {

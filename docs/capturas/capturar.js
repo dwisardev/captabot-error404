@@ -123,6 +123,9 @@ async function enviarFormulario(pagina, boton) {
 
         await panel.goto(PANEL + "/Usuarios", { waitUntil: "networkidle0" });
         await guardar(panel, "10-panel-usuarios.png");
+
+        await panel.goto(PANEL + "/Automatizacion", { waitUntil: "networkidle0" });
+        await guardar(panel, "11-panel-automatizacion.png", true);
     } finally {
         await navegador.close();
     }

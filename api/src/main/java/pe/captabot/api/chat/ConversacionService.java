@@ -2,7 +2,10 @@ package pe.captabot.api.chat;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import pe.captabot.api.modelo.Prospecto;
 import pe.captabot.api.modelo.Urgencia;
 import pe.captabot.api.servicio.ProspectoService;
 import pe.captabot.api.web.ProspectoRequest;
@@ -34,20 +37,30 @@ public class ConversacionService {
     static final Duration EXPIRACION = Duration.ofMinutes(30);
     static final int MAXIMO_SESIONES = 5000;
 
-    public static final List<String> MENU = List.of("¿Qué servicios ofrecen?", "¿Cuánto cuesta?", "¿Cuál es su horario?",
-            "Quiero cotizar");
+    public static final List<String> MENU = List.of("Ver cómo funciona", "Ver planes", "Quiero una demo");
+    static final String ASESOR = "Hablar con asesor";
     static final List<String> SI_NO = List.of("Sí", "No");
-    static final List<String> SERVICIOS = List.of("Diseño web", "Marketing digital", "Soporte técnico", "Otro");
-    static final List<String> URGENCIAS = List.of("Alta: esta semana", "Media: este mes", "Baja: solo estoy averiguando");
+    static final List<String> URGENCIAS = List.of("Esta semana", "Este mes", "Solo averiguando");
     static final List<String> CONFIRMAR = List.of("Sí, registrar", "Corregir datos");
+    static final List<String> TRAS_PLANES = List.of("Quiero una demo", ASESOR);
+    static final List<String> TRAS_FUNCIONAMIENTO = List.of("Quiero una demo", "Ver planes", ASESOR);
+    static final List<String> AYUDA = List.of("Ver planes", "Quiero una demo", ASESOR);
 
-    static final String SALUDO = "¡Hola! Soy CaptaBot, el asistente virtual. Puedo resolver tus dudas sobre horarios, "
-            + "ubicación, servicios, precios, formas de pago y tiempos de entrega, o ayudarte a pedir una cotización.";
-    static final String NO_ENTIENDO = "No estoy seguro de haber entendido. Puedo ayudarte con horarios, ubicación, "
-            + "servicios, precios, formas de pago y tiempos de entrega. También puedo pedir que un asesor te contacte.";
+    public static final String PRIVACIDAD = "https://dwisardev.github.io/captabot-error404/privacidad.html";
+    static final String MARCA_POR_DEFECTO = "CaptaBot";
+
+    static final String SALUDO = "¡Hola! 👋 Soy el asistente de {marca}. Atendemos a sus clientes por chat web, "
+            + "WhatsApp y Telegram, y registramos cada oportunidad de venta.\n¿Por dónde desea empezar? "
+            + "Para hablar con una persona, escriba «asesor».";
+    static final String COMO_FUNCIONA = "{marca} responde las consultas de sus clientes a toda hora, toma sus datos "
+            + "con su consentimiento, los califica y avisa a su equipo de ventas. Usted les da seguimiento desde un "
+            + "panel web.\nYa lo está probando: escriba una pregunta, por ejemplo «¿Cuánto cuesta?», o pida una demo.";
+    static final String NO_ENTIENDO = "Disculpe, no comprendí su mensaje. Puede elegir una opción, escribir su "
+            + "consulta con otras palabras o escribir «menú» para volver al inicio.";
 
     private static final Set<String> CONTACTO = Set.of("cotiz", "contrat", "asesor", "llam", "contact", "vendedor",
-            "persona", "humano", "comprar", "presupuest");
+            "persona", "humano", "comprar", "presupuest", "demo");
+    private static final Set<String> PIDE_ASESOR = Set.of("asesor", "hablar con asesor", "hablar con un asesor");
     private static final Set<String> SALUDOS = Set.of("hola", "buenas", "buenos", "buen", "hey", "alo");
     private static final Set<String> REINICIO = Set.of("menu", "inicio", "cancelar", "reiniciar", "salir");
 
@@ -58,7 +71,16 @@ public class ConversacionService {
     private final PreguntasAzure azure;
     private final PreguntasLocales locales;
 
+    private final String marca;
+
     public ConversacionService(ProspectoService prospectos, PreguntasAzure azure, PreguntasLocales locales) {
+        this(prospectos, azure, locales, MARCA_POR_DEFECTO);
+    }
+
+    @Autowired
+    public ConversacionService(ProspectoService prospectos, PreguntasAzure azure, PreguntasLocales locales,
+                               @Value("${captabot.marca:" + MARCA_POR_DEFECTO + "}") String marca) {
+        this.marca = marca == null || marca.isBlank() ? MARCA_POR_DEFECTO : marca.trim();
         this.prospectos = prospectos;
         this.azure = azure;
         this.locales = locales;
@@ -86,24 +108,33 @@ public class ConversacionService {
             c = nueva(canal);
             c.contacto = contacto;
             if (entrada.isEmpty() || esSaludo(entrada)) {
-                return responder(c, List.of(SALUDO), MENU);
+                return saludar(c);
             }
         }
         c.ultimaActividad = Instant.now();
         if (entrada.isEmpty()) {
-            return responder(c, List.of("Escribe tu mensaje, por favor."), opciones(c));
+            return responder(c, List.of("Escriba su mensaje, por favor."), opciones(c));
         }
         if (REINICIO.contains(Textos.normalizar(entrada))) {
             c.estado = EstadoConversacion.MENU;
             c.reiniciarDatos();
-            return responder(c, List.of("Listo, empecemos de nuevo. ¿En qué te ayudo?"), MENU);
+            return responder(c, List.of("Con gusto, empecemos de nuevo. ¿En qué puedo ayudarle? Para hablar con una "
+                    + "persona, escriba «asesor»."), MENU);
+        }
+        if (c.estado != EstadoConversacion.MENU && c.estado != EstadoConversacion.PREGUNTA_ASESOR
+                && PIDE_ASESOR.contains(Textos.normalizar(entrada))) {
+            return responder(c, List.of("Con gusto. Para que un asesor le contacte, completemos primero su "
+                    + "solicitud.", pregunta(c)), opciones(c));
         }
         return switch (c.estado) {
             case MENU -> enMenu(c, entrada);
             case PREGUNTA_ASESOR -> enPreguntaAsesor(c, entrada);
             case CONSENTIMIENTO -> enConsentimiento(c, entrada);
             case NOMBRE -> enNombre(c, entrada);
+            case EMPRESA -> enEmpresa(c, entrada);
+            case RUBRO -> enRubro(c, entrada);
             case CELULAR -> enCelular(c, entrada);
+            case CORREO -> enCorreo(c, entrada);
             case SERVICIO -> enServicio(c, entrada);
             case PRESUPUESTO -> enPresupuesto(c, entrada);
             case URGENCIA -> enUrgencia(c, entrada);
@@ -124,18 +155,26 @@ public class ConversacionService {
     // ------------------------------------------------------------------ pasos del flujo
 
     private RespuestaChat enMenu(Conversacion c, String entrada) {
+        String limpio = Textos.normalizar(entrada);
+        if (limpio.contains("como funciona")) {
+            return responder(c, List.of(conMarca(COMO_FUNCIONA)), TRAS_FUNCIONAMIENTO);
+        }
         if (Textos.contiene(entrada, CONTACTO)) {
             return pedirConsentimiento(c);
         }
-        if (esSaludo(entrada) && Textos.palabras(entrada).size() <= 3) {
-            return responder(c, List.of(SALUDO), MENU);
+        List<String> palabras = Textos.palabras(entrada);
+        if (palabras.contains("plan") || palabras.contains("planes")) {
+            return responder(c, List.of(Planes.detalle()), TRAS_PLANES);
+        }
+        if (esSaludo(entrada) && palabras.size() <= 3) {
+            return saludar(c);
         }
         Optional<String> respuesta = buscarRespuesta(entrada);
         if (respuesta.isPresent()) {
             c.estado = EstadoConversacion.PREGUNTA_ASESOR;
-            return responder(c, List.of(respuesta.get(), "¿Quieres que un asesor te contacte?"), SI_NO);
+            return responder(c, List.of(conMarca(respuesta.get()), "¿Desea que un asesor le contacte?"), SI_NO);
         }
-        return responder(c, List.of(NO_ENTIENDO), MENU);
+        return responder(c, List.of(NO_ENTIENDO), AYUDA);
     }
 
     private RespuestaChat enPreguntaAsesor(Conversacion c, String entrada) {
@@ -145,7 +184,8 @@ public class ConversacionService {
         }
         if (Boolean.FALSE.equals(quiere)) {
             c.estado = EstadoConversacion.MENU;
-            return responder(c, List.of("Perfecto. Si tienes otra pregunta, escríbela aquí."), MENU);
+            return responder(c, List.of("De acuerdo. Si tiene otra consulta, escríbala aquí o escriba «asesor»."),
+                    MENU);
         }
         c.estado = EstadoConversacion.MENU;
         return enMenu(c, entrada);
@@ -153,33 +193,48 @@ public class ConversacionService {
 
     private RespuestaChat pedirConsentimiento(Conversacion c) {
         c.estado = EstadoConversacion.CONSENTIMIENTO;
-        return responder(c, List.of("Para que un asesor te contacte guardaremos tu nombre y tu número de celular "
-                + "solo con ese fin. ¿Estás de acuerdo?"), List.of("Sí, acepto", "No"));
+        return responder(c, List.of("Con gusto. Para preparar su demo o cotización le pediremos nombre, empresa, "
+                + "rubro, teléfono, correo y datos básicos de su proyecto. Los usaremos solo para atender su "
+                + "solicitud (Ley 29733).\nPolítica de privacidad: " + PRIVACIDAD + "\n¿Está de acuerdo?"),
+                List.of("Sí, acepto", "No"));
     }
 
     private RespuestaChat enConsentimiento(Conversacion c, String entrada) {
         Boolean acepta = Textos.siONo(entrada);
         if (Boolean.TRUE.equals(acepta)) {
-            c.estado = EstadoConversacion.NOMBRE;
-            return responder(c, List.of("Gracias. ¿Cuál es tu nombre?"), List.of());
+            return avanzar(c, EstadoConversacion.NOMBRE, "Gracias. ");
         }
         if (Boolean.FALSE.equals(acepta)) {
             c.estado = EstadoConversacion.MENU;
             c.reiniciarDatos();
-            return responder(c, List.of("Entendido, no guardaremos tus datos. ¿Puedo ayudarte con algo más?"), MENU);
+            return responder(c, List.of("Entendido, no guardaremos sus datos. ¿Puedo ayudarle con algo más?"), MENU);
         }
-        return responder(c, List.of("Responde «Sí» o «No», por favor."), List.of("Sí, acepto", "No"));
+        return responder(c, List.of("Para continuar, responda «Sí» o «No», por favor."), List.of("Sí, acepto", "No"));
     }
 
     private RespuestaChat enNombre(Conversacion c, String entrada) {
         String nombre = entrada.replaceFirst("(?i)^(me llamo|mi nombre es|soy)\\s+", "").trim();
         if (nombre.length() > 120 || !nombre.matches(".*\\p{L}.*")) {
-            return responder(c, List.of("Escribe solo tu nombre, por favor."), List.of());
+            return responder(c, List.of("Escriba solo su nombre, por favor."), List.of());
         }
         c.nombre = nombre;
-        c.estado = EstadoConversacion.CELULAR;
-        return responder(c, List.of("Gracias, " + Textos.primerNombre(nombre)
-                + ". ¿A qué número de celular te podemos llamar? (9 dígitos)"), List.of());
+        return avanzar(c, EstadoConversacion.EMPRESA, "Gracias, " + Textos.primerNombre(nombre) + ". ");
+    }
+
+    private RespuestaChat enEmpresa(Conversacion c, String entrada) {
+        if (entrada.length() > 120) {
+            return responder(c, List.of("Escriba solo el nombre de su empresa, por favor."), List.of());
+        }
+        c.empresa = entrada;
+        return avanzar(c, EstadoConversacion.RUBRO, "");
+    }
+
+    private RespuestaChat enRubro(Conversacion c, String entrada) {
+        if (entrada.length() > 80) {
+            return responder(c, List.of("Indique el rubro en pocas palabras, por favor."), List.of());
+        }
+        c.rubro = entrada;
+        return avanzar(c, EstadoConversacion.CELULAR, "");
     }
 
     private RespuestaChat enCelular(Conversacion c, String entrada) {
@@ -188,38 +243,44 @@ public class ConversacionService {
             digitos = digitos.substring(2);
         }
         if (!digitos.matches("\\d{9}")) {
-            return responder(c, List.of("El número debe tener 9 dígitos, por ejemplo 987654321. ¿Cuál es tu celular?"),
+            return responder(c, List.of("El número debe tener 9 dígitos, por ejemplo 987654321. ¿Cuál es su celular?"),
                     List.of());
         }
         c.telefono = digitos;
-        c.estado = EstadoConversacion.SERVICIO;
-        return responder(c, List.of("¿Qué servicio te interesa?"), SERVICIOS);
+        return avanzar(c, EstadoConversacion.CORREO, "");
+    }
+
+    private RespuestaChat enCorreo(Conversacion c, String entrada) {
+        if (entrada.length() > 150 || !entrada.matches("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+")) {
+            return responder(c, List.of("Revise el correo, por favor. Ejemplo: nombre@empresa.com"), List.of());
+        }
+        c.correo = entrada;
+        return avanzar(c, EstadoConversacion.SERVICIO, "");
     }
 
     private RespuestaChat enServicio(Conversacion c, String entrada) {
         if (entrada.length() > 120) {
-            return responder(c, List.of("Descríbelo en pocas palabras, por favor."), SERVICIOS);
+            return responder(c, List.of("Descríbalo en pocas palabras, por favor."), Planes.opciones());
         }
-        c.servicio = entrada;
-        c.estado = EstadoConversacion.PRESUPUESTO;
-        return responder(c, List.of("¿Cuál es tu presupuesto aproximado en soles? Si aún no lo sabes, escribe 0."),
-                List.of());
+        c.servicio = Planes.interes(entrada);
+        return avanzar(c, EstadoConversacion.PRESUPUESTO, "");
     }
 
     private RespuestaChat enPresupuesto(Conversacion c, String entrada) {
         Optional<BigDecimal> monto = Montos.leer(entrada);
         if (monto.isEmpty()) {
-            return responder(c, List.of("No entendí el monto. Escríbelo en números, por ejemplo 2500."), List.of());
+            return responder(c, List.of("Escriba el monto en números, por ejemplo 2500, o 0 si aún no lo sabe."),
+                    List.of());
         }
         c.presupuesto = monto.get();
-        c.estado = EstadoConversacion.URGENCIA;
-        return responder(c, List.of("¿Qué tan pronto lo necesitas?"), URGENCIAS);
+        return avanzar(c, EstadoConversacion.URGENCIA, "");
     }
 
     private RespuestaChat enUrgencia(Conversacion c, String entrada) {
         Urgencia urgencia = leerUrgencia(entrada);
         if (urgencia == null) {
-            return responder(c, List.of("Elige una opción: Alta, Media o Baja."), URGENCIAS);
+            return responder(c, List.of("Elija una opción, por favor: esta semana, este mes o solo averiguando."),
+                    URGENCIAS);
         }
         c.urgencia = urgencia;
         c.estado = EstadoConversacion.CONFIRMACION;
@@ -230,47 +291,51 @@ public class ConversacionService {
     private RespuestaChat enConfirmacion(Conversacion c, String entrada) {
         if (Textos.normalizar(entrada).contains("correg")) {
             c.reiniciarDatos();
-            c.estado = EstadoConversacion.NOMBRE;
-            return responder(c, List.of("De acuerdo, corrijamos tus datos. ¿Cuál es tu nombre?"), List.of());
+            return avanzar(c, EstadoConversacion.NOMBRE, "De acuerdo, corrijamos sus datos. ");
         }
         Boolean confirma = Textos.siONo(entrada);
         if (confirma == null) {
-            return responder(c, List.of("Responde «Sí, registrar» o «Corregir datos», por favor."), CONFIRMAR);
+            return responder(c, List.of("Responda «Sí, registrar» o «Corregir datos», por favor."), CONFIRMAR);
         }
         if (!confirma) {
             c.estado = EstadoConversacion.MENU;
             c.reiniciarDatos();
-            return responder(c, List.of("Entendido, no registré tus datos. ¿Puedo ayudarte con algo más?"), MENU);
+            return responder(c, List.of("Entendido, no registramos sus datos. ¿Puedo ayudarle con algo más?"), MENU);
         }
+        String referencia;
         try {
-            prospectos.registrar(new ProspectoRequest(c.nombre, c.telefono, c.servicio, c.presupuesto,
-                    c.urgencia.name()), c.canal, c.contacto);
+            Prospecto guardado = prospectos.registrar(new ProspectoRequest(c.nombre, c.telefono, c.servicio,
+                    c.presupuesto, c.urgencia.name(), c.empresa, c.rubro, c.correo), c.canal, c.contacto);
+            referencia = guardado.referencia();
         } catch (RuntimeException ex) {
             log.error("No se pudo registrar el prospecto del chat", ex);
-            return responder(c, List.of("No pudimos registrar tus datos en este momento. Inténtalo de nuevo en unos "
-                    + "minutos."), CONFIRMAR);
+            return responder(c, List.of("Disculpe, no pudimos registrar su solicitud en este momento. Inténtelo de "
+                    + "nuevo en unos minutos."), CONFIRMAR);
         }
         String nombre = Textos.primerNombre(c.nombre);
         c.estado = EstadoConversacion.MENU;
         c.reiniciarDatos();
-        return new RespuestaChat(c.id, List.of("Gracias, " + nombre
-                + ". Registramos tus datos y un asesor te contactará pronto.", "¿Puedo ayudarte con algo más?"),
-                MENU, true, false);
+        return new RespuestaChat(c.id, List.of("✅ " + nombre + ", registramos su solicitud.\nCódigo de referencia: "
+                + referencia + "\nUn asesor le responderá en menos de 24 horas hábiles.",
+                "¿Puedo ayudarle con algo más?"), MENU, true, false, marca);
     }
 
     static String resumen(Conversacion c) {
         String urgencia = switch (c.urgencia) {
-            case ALTA -> "Alta (esta semana)";
-            case MEDIA -> "Media (este mes)";
-            case BAJA -> "Baja (solo averiguando)";
+            case ALTA -> "Esta semana";
+            case MEDIA -> "Este mes";
+            case BAJA -> "Solo averiguando";
         };
-        return "Revisa tus datos:\n"
+        return "Revise sus datos:\n"
                 + "• Nombre: " + c.nombre + "\n"
+                + "• Empresa: " + c.empresa + "\n"
+                + "• Rubro: " + c.rubro + "\n"
                 + "• Celular: " + c.telefono + "\n"
-                + "• Servicio: " + c.servicio + "\n"
+                + "• Correo: " + c.correo + "\n"
+                + "• Plan de interés: " + c.servicio + "\n"
                 + "• Presupuesto: " + String.format(Locale.US, "S/ %,.2f", c.presupuesto) + "\n"
-                + "• Urgencia: " + urgencia + "\n"
-                + "¿Los registro?";
+                + "• Plazo: " + urgencia + "\n"
+                + "¿Registramos su solicitud?";
     }
 
     static Urgencia leerUrgencia(String entrada) {
@@ -294,20 +359,50 @@ public class ConversacionService {
         return !palabras.isEmpty() && SALUDOS.contains(palabras.get(0));
     }
 
+    private RespuestaChat saludar(Conversacion c) {
+        return responder(c, List.of(conMarca(SALUDO)), MENU);
+    }
+
+    private String conMarca(String texto) {
+        return texto.replace("{marca}", marca);
+    }
+
+    /** Pasa al siguiente dato y hace su pregunta. */
+    private RespuestaChat avanzar(Conversacion c, EstadoConversacion siguiente, String antes) {
+        c.estado = siguiente;
+        return responder(c, List.of(antes + pregunta(c)), opciones(c));
+    }
+
+    private static String pregunta(Conversacion c) {
+        return switch (c.estado) {
+            case CONSENTIMIENTO -> "¿Está de acuerdo con el uso de sus datos?";
+            case NOMBRE -> "¿Cuál es su nombre?";
+            case EMPRESA -> "¿Cómo se llama su empresa?";
+            case RUBRO -> "¿A qué rubro se dedica? Por ejemplo: comercio, restaurante o servicios.";
+            case CELULAR -> "¿A qué número de celular le podemos llamar? (9 dígitos)";
+            case CORREO -> "¿Cuál es su correo electrónico?";
+            case SERVICIO -> "¿Qué plan le interesa?";
+            case PRESUPUESTO -> "¿Qué presupuesto aproximado ha previsto, en soles? Si aún no lo sabe, escriba 0.";
+            case URGENCIA -> "¿Para cuándo lo necesita?";
+            case CONFIRMACION -> "¿Registramos su solicitud?";
+            case MENU, PREGUNTA_ASESOR -> "¿En qué puedo ayudarle?";
+        };
+    }
+
     private static List<String> opciones(Conversacion c) {
         return switch (c.estado) {
             case MENU -> MENU;
             case PREGUNTA_ASESOR -> SI_NO;
             case CONSENTIMIENTO -> List.of("Sí, acepto", "No");
-            case SERVICIO -> SERVICIOS;
+            case SERVICIO -> Planes.opciones();
             case URGENCIA -> URGENCIAS;
             case CONFIRMACION -> CONFIRMAR;
             default -> List.of();
         };
     }
 
-    private static RespuestaChat responder(Conversacion c, List<String> mensajes, List<String> opciones) {
-        return new RespuestaChat(c.id, mensajes, opciones, false, c.estado == EstadoConversacion.CELULAR);
+    private RespuestaChat responder(Conversacion c, List<String> mensajes, List<String> opciones) {
+        return new RespuestaChat(c.id, mensajes, opciones, false, c.estado == EstadoConversacion.CELULAR, marca);
     }
 
     private Conversacion nueva(String canal) {

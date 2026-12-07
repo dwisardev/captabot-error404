@@ -194,56 +194,69 @@ Pongan tiempos cortos en el `.env` (por ejemplo `CAPTABOT_RECORDATORIO_MINUTOS=1
 La revisión de pendientes corre cada minuto. Si Telegram no está configurado, nada de esto se activa y el
 resto del sistema funciona igual.
 
-## 8. Canal de WhatsApp (número de prueba de Meta, gratis)
+**Botón «Escribir por WhatsApp».** Abre el chat del prospecto con un saludo ya escrito, que el vendedor revisa y
+envía. Si el `.env` tiene `CAPTABOT_URL_PUBLICA=https://algo.ngrok-free.dev`, el botón pasa antes por la API
+(`GET /api/contacto/{id}`, con enlace firmado) y un prospecto «Nuevo» queda como «Contactado» al tocarlo, aunque
+después no se envíe el mensaje. Sin esa variable solo abre WhatsApp.
 
-El cliente conversa con CaptaBot por WhatsApp con el mismo flujo de la página web y Telegram: las opciones
-salen como botones o como lista y, cuando pide el celular, basta tocar **📱 Usar este número**. El prospecto
-llega al panel con el canal «WhatsApp» y el aviso al equipo de ventas llega por Telegram (sección 7).
+## 8. Canal de WhatsApp (Meta o Twilio, un proveedor a la vez)
 
-### Costos
+El cliente conversa con CaptaBot por WhatsApp con el mismo flujo de la página web y Telegram. El prospecto llega
+al panel con el canal «WhatsApp» y el aviso al equipo de ventas llega por Telegram (sección 7).
 
-| Opción | Costo |
-|---|---|
-| Número de prueba de Meta (para el curso) | Gratis; solo puede conversar con hasta 5 celulares que registren |
-| Número real de la empresa | Desde el 1 de octubre de 2026, las respuestas se cobran después de 1 000 gratis al mes por número; los mensajes que inicia la empresa (plantillas) siempre se cobran |
+Hay dos proveedores y se elige con `WHATSAPP_PROVEEDOR` en el `.env` (solo uno activo; sin valor, `twilio`):
 
-WhatsApp solo permite escribir libremente al cliente dentro de las 24 horas desde su último mensaje. Por eso
-el seguimiento automático por WhatsApp solo se envía si `CAPTABOT_SEGUIMIENTO_MINUTOS` es menor que 1380
-(23 horas); con el valor por defecto (1440) no se envía y queda para el vendedor.
+| | `meta` (recomendado para el curso) | `twilio` |
+|---|---|---|
+| Qué es | Cloud API de Meta con el **Test Number** | Sandbox de WhatsApp de Twilio |
+| Costo | Gratis; escribe solo a hasta 5 celulares registrados | El remitente puede exigir plantillas de pago (error 21654) |
+| Opciones del flujo | Botones (hasta 3 cortas) o lista (hasta 10) | Numeradas: «1. …», el cliente responde con el número |
+| Firma del webhook | `X-Hub-Signature-256` (HMAC-SHA256 con `WHATSAPP_APP_SECRET`) | `X-Twilio-Signature` (HMAC-SHA1 con `TWILIO_AUTH_TOKEN` sobre `TWILIO_WEBHOOK_URL`) |
+| Variables | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM`, `TWILIO_WEBHOOK_URL` |
 
-### Activarlo
+La ruta del webhook es la misma: `POST /api/whatsapp/webhook` (y, solo con Meta, `GET` para la verificación). Una
+petición del otro proveedor, sin firma o con firma incorrecta no llega al bot. `/api/health` muestra
+`"whatsapp": "activo"` y `"whatsappProveedor": "meta"` o `"twilio"`. Cada petición al webhook queda en el log
+(método, ruta, Content-Type, User-Agent, firma válida y código de respuesta), sin el cuerpo ni tokens.
 
-1. En **developers.facebook.com** creen una app de tipo empresa y agréguenle el producto **WhatsApp**. En
-   **Configuración de la API** Meta les da un número de prueba, su **Phone number ID** y un **token de acceso
-   temporal** (dura 24 horas).
-2. En esa misma pantalla agreguen como destinatarios los celulares del equipo (hasta 5); a cada uno le llega
-   un código para confirmarlo.
-3. Completen el `.env`:
+WhatsApp solo permite escribir libremente al cliente dentro de las 24 horas desde su último mensaje. Por eso el
+seguimiento automático por WhatsApp solo se envía si `CAPTABOT_SEGUIMIENTO_MINUTOS` es menor que 1380 (23 horas).
 
-   ```bash
-   WHATSAPP_TOKEN=EAAG...            # token de acceso
-   WHATSAPP_PHONE_NUMBER_ID=1234...  # Phone number ID (no es el número de teléfono)
-   WHATSAPP_VERIFY_TOKEN=captabot-wa # lo inventan ustedes
-   WHATSAPP_APP_SECRET=abcd...       # Configuración de la app → Básica → Clave secreta
-   ```
+### 8.1 Activar Meta (Test Number), todo por terminal salvo el paso 1
 
-4. Abran un túnel para que Meta llegue a su laptop. Con **ngrok** (gratis, con un dominio fijo por cuenta):
+1. **Copiar dos datos en Meta** (developers.facebook.com → tu app) y pegarlos en el `.env`:
+   - `WHATSAPP_TOKEN`: **WhatsApp → Configuración de la API → Token de acceso temporal** (dura 24 horas; si deja de
+     responder, genera otro).
+   - `WHATSAPP_APP_SECRET`: **Configuración de la app → Básica → Clave secreta de la app** (botón «Mostrar»).
+   - En la misma pantalla de Configuración de la API, en **Para**, agrega y verifica tu celular como destinatario
+     (Meta manda un código por WhatsApp). La Graph API no permite ver ni agregar destinatarios.
+2. `WHATSAPP_PROVEEDOR=meta` y `WHATSAPP_VERIFY_TOKEN` (texto aleatorio que ustedes inventan) en el `.env`. Con el
+   token ya pegado, el script de abajo muestra el `phone_number_id`: cópialo en `WHATSAPP_PHONE_NUMBER_ID`.
+3. **Revisar (solo lectura):** `asistente/meta/whatsapp-meta.sh revisar`. Con `curl` a la Graph API muestra la app a
+   la que pertenece el token, la cuenta de WhatsApp (WABA), los números con su `phone_number_id`, las apps suscritas
+   y el webhook configurado. No imprime tokens ni envía mensajes.
+4. **Arrancar la API y ngrok** (`ngrok http 8080`), reiniciar la API y comprobar `/api/health`.
+5. **Registrar el webhook:** `asistente/meta/whatsapp-meta.sh webhook https://algo.ngrok-free.dev`. El script:
+   1. obtiene el `app_id` y la WABA del token (`GET /debug_token`);
+   2. registra `https://algo.ngrok-free.dev/api/whatsapp/webhook` con el `WHATSAPP_VERIFY_TOKEN` para el objeto
+      `whatsapp_business_account` y el campo `messages` (`POST /{app_id}/subscriptions`); Meta llama entonces al
+      `GET` de verificación de la API;
+   3. suscribe la app a la WABA (`POST /{waba_id}/subscribed_apps`).
+6. Desde el celular registrado, escribe «Quiero cotizar» al número de prueba. En `/api/health` debe verse
+   `"whatsappProveedor": "meta"`; el log muestra una línea `Webhook WhatsApp: POST … firma válida=true respuesta=200`.
 
-   ```bash
-   sudo snap install ngrok
-   ngrok config add-authtoken SU_TOKEN_DE_NGROK
-   ngrok http 8080
-   ```
+### 8.2 Activar Twilio (Sandbox)
 
-   ngrok muestra una dirección como `https://algo.ngrok-free.dev`, que no cambia entre reinicios.
-5. En Meta, en **WhatsApp → Configuración → Webhook**, pongan la URL
-   `https://algo.ngrok-free.dev/api/whatsapp/webhook` y el mismo `WHATSAPP_VERIFY_TOKEN`; toquen
-   **Verificar y guardar** y suscríbanse al campo **messages**.
-6. Reinicien la API. En `/api/health` debe decir `"whatsapp": "activo"`. Desde un celular registrado,
-   escriban «Hola» al número de prueba.
+1. En **console.twilio.com** copien el **Account SID** y el **Auth Token**, y en **Messaging → Try it out → Send a
+   WhatsApp message** el número del Sandbox.
+2. En el `.env`: `WHATSAPP_PROVEEDOR=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`,
+   `TWILIO_WHATSAPP_FROM=whatsapp:+14155238886` y
+   `TWILIO_WEBHOOK_URL=https://algo.ngrok-free.dev/api/whatsapp/webhook` (la URL exacta, con la ruta).
+3. En Twilio, **Sandbox settings → When a message comes in**: la misma URL, método **POST**.
+4. Cada celular se une enviando al Sandbox el código «join …» (la sesión dura 72 horas). Reinicien la API.
 
-El token temporal vence cada 24 horas: si deja de responder, generen uno nuevo y actualicen el `.env`. Para
-no renovarlo, se puede crear un usuario del sistema con token permanente en el administrador comercial de Meta.
+Si Twilio responde `21654 ContentSid Required`, ese remitente exige plantillas aprobadas (de pago): usen Meta.
 
-**Seguridad:** el webhook no pide la clave de la API porque lo llama Meta, pero solo acepta mensajes con la
-firma de Meta (`WHATSAPP_APP_SECRET`). Sin `WHATSAPP_VERIFY_TOKEN`, el webhook queda apagado.
+**Seguridad:** el webhook no pide la clave de la API porque lo llaman Meta o Twilio, pero solo acepta mensajes con la
+firma de su proveedor. Sin las credenciales del proveedor elegido el webhook queda apagado (404). Todas las
+credenciales salen solo del `.env`, que no se sube a GitHub.

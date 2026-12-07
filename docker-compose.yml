@@ -18,6 +18,7 @@ services:
       - ./base-datos/scripts/01_crear_esquema.sql:/docker-entrypoint-initdb.d/01_crear_esquema.sql:ro
       - ./base-datos/scripts/02_vistas_reportes.sql:/docker-entrypoint-initdb.d/02_vistas_reportes.sql:ro
       - ./base-datos/scripts/03_automatizacion.sql:/docker-entrypoint-initdb.d/03_automatizacion.sql:ro
+      - ./base-datos/scripts/04_datos_empresa.sql:/docker-entrypoint-initdb.d/04_datos_empresa.sql:ro
       - ./base-datos/datos-prueba/01_datos_prueba.sql:/docker-entrypoint-initdb.d/04_datos_prueba.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U captabot -d captabot"]
@@ -36,18 +37,25 @@ services:
       AZURE_LANGUAGE_ENDPOINT: ${AZURE_LANGUAGE_ENDPOINT:-}
       AZURE_LANGUAGE_KEY: ${AZURE_LANGUAGE_KEY:-}
       AZURE_LANGUAGE_PROYECTO: ${AZURE_LANGUAGE_PROYECTO:-}
+      # Nombre de la marca que usa el asistente (vacío: CaptaBot)
+      CAPTABOT_MARCA: ${CAPTABOT_MARCA:-}
       # Canal de Telegram (opcional): token que entrega @BotFather
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       # Automatización (HU13): código para vincular vendedores y tiempos en minutos
       TELEGRAM_CODIGO_VENTAS: ${TELEGRAM_CODIGO_VENTAS:-}
       CAPTABOT_RECORDATORIO_MINUTOS: ${CAPTABOT_RECORDATORIO_MINUTOS:-120}
       CAPTABOT_SEGUIMIENTO_MINUTOS: ${CAPTABOT_SEGUIMIENTO_MINUTOS:-1440}
-      # Canal de WhatsApp (opcional): Cloud API de Meta con su número de prueba
+      # Canal de WhatsApp (opcional): un solo proveedor activo, meta o twilio
+      WHATSAPP_PROVEEDOR: ${WHATSAPP_PROVEEDOR:-twilio}
       WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
       WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
       WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
       WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
       WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-v26.0}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_WHATSAPP_FROM: ${TWILIO_WHATSAPP_FROM:-}
+      TWILIO_WEBHOOK_URL: ${TWILIO_WEBHOOK_URL:-}
     ports:
       - "8080:8080"
     depends_on:

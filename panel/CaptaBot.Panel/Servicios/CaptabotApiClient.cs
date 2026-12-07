@@ -139,6 +139,31 @@ public sealed class CaptabotApiClient : ICaptabotApi
         GetAsync<TasaConversion>(
             ConConsulta("api/reportes/conversion", ("desde", Fecha(desde)), ("hasta", Fecha(hasta))), ct);
 
+    public Task<ResumenProspectos> ResumenProspectosAsync(CancellationToken ct = default) =>
+        GetAsync<ResumenProspectos>("api/prospectos/resumen", ct);
+
+    public Task<ProspectosRecientes> ProspectosRecientesAsync(long? despuesDe, CancellationToken ct = default) =>
+        GetAsync<ProspectosRecientes>(
+            ConConsulta("api/prospectos/recientes",
+                ("despuesDe", despuesDe?.ToString(CultureInfo.InvariantCulture))), ct);
+
+    public Task<EstadoAutomatizacion> EstadoAutomatizacionAsync(CancellationToken ct = default) =>
+        GetAsync<EstadoAutomatizacion>("api/automatizacion", ct);
+
+    public async Task<bool> QuitarVendedorAsync(long chatId, CancellationToken ct = default)
+    {
+        using var respuesta = await _http.DeleteAsync($"api/automatizacion/vendedores/{chatId}", ct);
+        if (respuesta.StatusCode == HttpStatusCode.NotFound)
+        {
+            return false;
+        }
+        if (!respuesta.IsSuccessStatusCode)
+        {
+            throw await LeerErrorAsync(respuesta, ct);
+        }
+        return true;
+    }
+
     internal static string ConConsulta(string ruta, params (string Nombre, string? Valor)[] parametros)
     {
         var partes = parametros

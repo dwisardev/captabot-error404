@@ -25,6 +25,7 @@ public class EtiquetasTests
     [Theory]
     [InlineData("CHAT_WEB", "Chat web")]
     [InlineData("TELEGRAM", "Telegram")]
+    [InlineData("WHATSAPP", "WhatsApp")]
     [InlineData("OTRO", "OTRO")]
     public void TextoCanal_IndicaPorDondeLlego(string valor, string esperado) =>
         Assert.Equal(esperado, Etiquetas.TextoCanal(valor));
@@ -51,5 +52,15 @@ public class EtiquetasTests
         var html = HtmlAyuda.Opciones([("A", "Uno & dos"), ("B", "Tres")], "B").ToString();
 
         Assert.Equal("<option value=\"A\">Uno &amp; dos</option><option value=\"B\" selected>Tres</option>", html);
+    }
+
+    [Theory]
+    [InlineData("CHAT_WEB", "#i-globo", "chip chip-canal")]
+    [InlineData("TELEGRAM", "#i-enviar", "chip chip-canal chip-telegram")]
+    [InlineData("WHATSAPP", "#i-whatsapp", "chip chip-canal chip-whatsapp")]
+    public void CadaCanalTieneSuIconoYSuColor(string canal, string icono, string clase)
+    {
+        Assert.Equal(icono, Etiquetas.IconoCanal(canal));
+        Assert.Equal(clase, Etiquetas.ClaseCanal(canal));
     }
 }

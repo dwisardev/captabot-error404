@@ -64,6 +64,7 @@ public class AvisosService implements DisposableBean {
     private final WhatsAppApi whatsapp;
     private final AvisoTelegramRepository vendedores;
     private final ProspectoRepository prospectos;
+    private final EnlaceContacto enlaces;
     private final String codigo;
     private final long minutosRecordatorio;
     private final long minutosSeguimiento;
@@ -73,11 +74,11 @@ public class AvisosService implements DisposableBean {
 
     @Autowired
     public AvisosService(TelegramApi telegram, WhatsAppApi whatsapp, AvisoTelegramRepository vendedores,
-                         ProspectoRepository prospectos,
+                         ProspectoRepository prospectos, EnlaceContacto enlaces,
                          @Value("${captabot.avisos.codigo:}") String codigo,
                          @Value("${captabot.avisos.recordatorio-minutos:120}") String minutosRecordatorio,
                          @Value("${captabot.avisos.seguimiento-minutos:1440}") String minutosSeguimiento) {
-        this(telegram, whatsapp, vendedores, prospectos, codigo, minutos(minutosRecordatorio, 120),
+        this(telegram, whatsapp, vendedores, prospectos, enlaces, codigo, minutos(minutosRecordatorio, 120),
                 minutos(minutosSeguimiento, 1440), Clock.systemDefaultZone(), null);
     }
 
@@ -92,8 +93,9 @@ public class AvisosService implements DisposableBean {
 
     /** Para las pruebas: reloj fijo y envíos en el mismo hilo. */
     AvisosService(TelegramApi telegram, WhatsAppApi whatsapp, AvisoTelegramRepository vendedores,
-                  ProspectoRepository prospectos, String codigo, long minutosRecordatorio, long minutosSeguimiento,
-                  Clock reloj, Executor envios) {
+                  ProspectoRepository prospectos, EnlaceContacto enlaces, String codigo, long minutosRecordatorio,
+                  long minutosSeguimiento, Clock reloj, Executor envios) {
+        this.enlaces = enlaces;
         this.telegram = telegram;
         this.whatsapp = whatsapp;
         this.vendedores = vendedores;
@@ -179,7 +181,7 @@ public class AvisosService implements DisposableBean {
     @Transactional
     public String vincular(long chatId, String nombre, String codigoIngresado) {
         if (codigo.isEmpty()) {
-            return "Los avisos para vendedores están apagados: falta TELEGRAM_CODIGO_VENTAS en el archivo .env.";
+            return "Los avisos para vendedores no están disponibles por ahora. Consulte con el administrador.";
         }
         String ingresado = codigoIngresado == null ? "" : codigoIngresado.trim();
         if (!MessageDigest.isEqual(codigo.getBytes(StandardCharsets.UTF_8), ingresado.getBytes(StandardCharsets.UTF_8))) {
@@ -298,12 +300,18 @@ public class AvisosService implements DisposableBean {
     static String textoNuevo(Prospecto p) {
         return emoji(p.getCalificacion()) + " Nuevo prospecto " + calificacion(p.getCalificacion())
                 + " (" + p.getPuntaje() + " puntos)\n"
+                + "🔖 " + p.referencia() + "\n"
                 + "👤 " + nombre(p.getNombre()) + "\n"
+                + linea("🏢 ", p.getEmpresa()) + linea("🏷 ", p.getRubro()) + linea("✉️ ", p.getCorreo())
                 + "📱 " + telefono(p.getTelefono()) + "\n"
-                + "🛠 " + p.getServicioInteres() + "\n"
+                + "📦 Plan de interés: " + p.getServicioInteres() + "\n"
                 + "💰 " + soles(p.getPresupuesto()) + "\n"
                 + "⏱ Urgencia: " + urgencia(p.getUrgencia()) + "\n"
                 + "📍 Llegó por: " + canal(p.getCanal());
+    }
+
+    private static String linea(String icono, String valor) {
+        return valor == null || valor.isBlank() ? "" : icono + valor + "\n";
     }
 
     static String textoRecordatorio(Prospecto p, OffsetDateTime ahora) {
@@ -317,13 +325,13 @@ public class AvisosService implements DisposableBean {
     static String textoSeguimiento(Prospecto p) {
         String primero = nombre(p.getNombre()).split(" ")[0];
         return "Hola, " + primero + " 👋\n"
-                + "Seguimos atentos a tu solicitud de " + p.getServicioInteres() + ". Un asesor se comunicará "
-                + "contigo al " + telefono(p.getTelefono()) + ".\n"
-                + "Si tienes otra duda, elige una opción o escríbeme aquí.";
+                + "Seguimos atentos a su solicitud sobre " + p.getServicioInteres() + ". Un asesor se comunicará "
+                + "con usted al " + telefono(p.getTelefono()) + ".\n"
+                + "Si tiene otra consulta, elija una opción o escriba «asesor».";
     }
 
-    static Map<String, Object> botonWhatsApp(Prospecto p) {
-        Map<String, Object> boton = Map.of("text", "💬 Escribir por WhatsApp", "url", "https://wa.me/51" + p.getTelefono());
+    Map<String, Object> botonWhatsApp(Prospecto p) {
+        Map<String, Object> boton = Map.of("text", "💬 Escribir por WhatsApp", "url", enlaces.boton(p));
         return Map.of("inline_keyboard", List.of(List.of(boton)));
     }
 

@@ -23,7 +23,8 @@ public class TelegramBot implements DisposableBean {
 
     static final int ESPERA_SEGUNDOS = 25;
     static final String BOTON_TELEFONO = "📱 Compartir mi número";
-    static final String SOLO_TEXTO = "Por ahora solo entiendo mensajes de texto.";
+    static final String SOLO_TEXTO = "Disculpe, por ahora solo puedo leer mensajes de texto. Escriba su consulta, "
+            + "«menú» para ver las opciones o «asesor» para hablar con una persona.";
 
     private static final Logger log = LoggerFactory.getLogger(TelegramBot.class);
 

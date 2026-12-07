@@ -26,8 +26,23 @@ public sealed class ProspectosController(ICaptabotApi api) : Controller
             return View(new ProspectosViewModel(filtro, vacio));
         }
 
-        var resultado = await api.ListarProspectosAsync(filtro, ct);
-        return View(new ProspectosViewModel(filtro, resultado));
+        var lista = api.ListarProspectosAsync(filtro, ct);
+        var resumen = Opcional(api.ResumenProspectosAsync(ct));
+        await Task.WhenAll(lista, resumen);
+        return View(new ProspectosViewModel(filtro, lista.Result, resumen.Result));
+    }
+
+    /// <summary>Datos de adorno: si fallan, la pantalla sigue funcionando sin ellos.</summary>
+    private static async Task<T?> Opcional<T>(Task<T> tarea) where T : class
+    {
+        try
+        {
+            return await tarea;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or ApiException)
+        {
+            return null;
+        }
     }
 
     [HttpGet]
@@ -41,8 +56,10 @@ public sealed class ProspectosController(ICaptabotApi api) : Controller
         }
         var historial = api.HistorialAsync(id, ct);
         var notas = api.NotasAsync(id, ct);
-        await Task.WhenAll(historial, notas);
-        return View(new ProspectoDetalleViewModel(prospecto, historial.Result, notas.Result, User.UsuarioId()));
+        var automatizacion = Opcional(api.EstadoAutomatizacionAsync(ct));
+        await Task.WhenAll(historial, notas, automatizacion);
+        return View(new ProspectoDetalleViewModel(prospecto, historial.Result, notas.Result, User.UsuarioId(),
+            automatizacion.Result));
     }
 
     [HttpPost]

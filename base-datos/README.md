@@ -25,6 +25,7 @@ export PGPASSWORD=captabot
 psql -h localhost -U captabot -d captabot -f scripts/01_crear_esquema.sql
 psql -h localhost -U captabot -d captabot -f scripts/02_vistas_reportes.sql
 psql -h localhost -U captabot -d captabot -f scripts/03_automatizacion.sql
+psql -h localhost -U captabot -d captabot -f scripts/04_datos_empresa.sql
 psql -h localhost -U captabot -d captabot -f datos-prueba/01_datos_prueba.sql
 ```
 

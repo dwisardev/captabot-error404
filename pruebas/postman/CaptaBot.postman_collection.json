@@ -1441,9 +1441,9 @@
                   "const r = pm.response.json();",
                   "pm.test(\"Saluda sin pedir la clave de la API\", () => {",
                   "    pm.response.to.have.status(200);",
-                  "    pm.expect(r.mensajes[0]).to.include(\"Soy CaptaBot\");",
+                  "    pm.expect(r.mensajes[0]).to.include(\"asistente de CaptaBot\");",
                   "});",
-                  "pm.test(\"Muestra el menú\", () => pm.expect(r.opciones).to.include(\"Quiero cotizar\"));",
+                  "pm.test(\"Muestra el menú\", () => pm.expect(r.opciones).to.include(\"Quiero una demo\"));",
                   "pm.collectionVariables.set(\"chatSesion\", r.sesionId);"
                 ]
               }
@@ -1491,7 +1491,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "const r = pm.response.json();",
-                  "pm.test(\"Responde el tema correcto\", () => pm.expect(r.mensajes[0]).to.include(\"Yape\"));",
+                  "pm.test(\"Responde el tema correcto\", () => pm.expect(r.mensajes[0]).to.include(\"suscripción\"));",
                   "pm.test(\"Ofrece que un asesor lo contacte\", () => pm.expect(r.opciones).to.eql([\"Sí\", \"No\"]));"
                 ]
               }
@@ -1538,7 +1538,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Pide consentimiento\", () => pm.expect(pm.response.json().mensajes[0]).to.include(\"¿Estás de acuerdo?\"));"
+                  "pm.test(\"Pide consentimiento\", () => pm.expect(pm.response.json().mensajes[0]).to.include(\"¿Está de acuerdo?\"));"
                 ]
               }
             }
@@ -1584,7 +1584,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Pide el nombre\", () => pm.expect(pm.response.json().mensajes[0]).to.include(\"¿Cuál es tu nombre?\"));"
+                  "pm.test(\"Pide el nombre\", () => pm.expect(pm.response.json().mensajes[0]).to.include(\"¿Cuál es su nombre?\"));"
                 ]
               }
             }
@@ -1632,6 +1632,98 @@
                 "exec": [
                   "pm.test(\"Lo saluda por su nombre y pide el celular\", () =>",
                   "    pm.expect(pm.response.json().mensajes[0]).to.include(\"Gracias, Postman.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Escribe su empresa",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/chat/mensajes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat",
+                "mensajes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sesionId\": \"{{chatSesion}}\",\n  \"texto\": \"Postman SAC\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Pide el rubro\", () => pm.expect(pm.response.json().mensajes[0]).to.include(\"rubro\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Escribe su rubro",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/chat/mensajes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat",
+                "mensajes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sesionId\": \"{{chatSesion}}\",\n  \"texto\": \"Servicios\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Pide el celular\", () => pm.expect(pm.response.json().mensajes[0]).to.include(\"celular\"));"
                 ]
               }
             }
@@ -1724,8 +1816,53 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Pregunta el servicio con opciones\", () =>",
-                  "    pm.expect(pm.response.json().opciones).to.include(\"Soporte técnico\"));"
+                  "pm.test(\"Pide el correo\", () => pm.expect(pm.response.json().mensajes[0]).to.include(\"correo\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Escribe su correo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/chat/mensajes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "chat",
+                "mensajes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sesionId\": \"{{chatSesion}}\",\n  \"texto\": \"chat@postman.example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Pide el plan\", () => pm.expect(pm.response.json().mensajes[0]).to.include(\"plan\"));"
                 ]
               }
             }
@@ -1754,7 +1891,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"sesionId\": \"{{chatSesion}}\",\n  \"texto\": \"Soporte técnico\"\n}",
+              "raw": "{\n  \"sesionId\": \"{{chatSesion}}\",\n  \"texto\": \"Plan Básico\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1818,7 +1955,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Entiende el monto y pregunta la urgencia\", () =>",
-                  "    pm.expect(pm.response.json().opciones).to.include(\"Baja: solo estoy averiguando\"));"
+                  "    pm.expect(pm.response.json().opciones).to.include(\"Solo averiguando\"));"
                 ]
               }
             }
@@ -1847,7 +1984,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"sesionId\": \"{{chatSesion}}\",\n  \"texto\": \"Baja: solo estoy averiguando\"\n}",
+              "raw": "{\n  \"sesionId\": \"{{chatSesion}}\",\n  \"texto\": \"Solo averiguando\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1867,7 +2004,7 @@
                   "const r = pm.response.json();",
                   "pm.test(\"Muestra el resumen y pide confirmación antes de registrar\", () => {",
                   "    pm.expect(r.registrado).to.be.false;",
-                  "    pm.expect(r.mensajes[0]).to.include(\"Revisa tus datos\").and.to.include(\"955444333\");",
+                  "    pm.expect(r.mensajes[0]).to.include(\"Revise sus datos\").and.to.include(\"955444333\");",
                   "    pm.expect(r.opciones).to.eql([\"Sí, registrar\", \"Corregir datos\"]);",
                   "});"
                 ]
@@ -1918,7 +2055,7 @@
                   "const r = pm.response.json();",
                   "pm.test(\"Registra al prospecto\", () => {",
                   "    pm.expect(r.registrado).to.be.true;",
-                  "    pm.expect(r.mensajes[0]).to.include(\"un asesor te contactará\");",
+                  "    pm.expect(r.mensajes[0]).to.include(\"Código de referencia: CB-\");",
                   "});"
                 ]
               }

@@ -1,0 +1,191 @@
+{
+  "Metadata": {
+    "ProjectName": "captabot-faq",
+    "Description": "Preguntas frecuentes del asistente CaptaBot",
+    "Language": "es",
+    "DefaultAnswer": null,
+    "MultilingualResource": false,
+    "CreatedDateTime": "2026-11-19T08:09:31Z",
+    "LastModifiedDateTime": "2026-12-07T17:08:36Z",
+    "LastDeployedDateTime": "2026-12-07T17:08:51Z",
+    "Settings": {
+      "DefaultAnswer": "No encontré una respuesta a tu pregunta.",
+      "EnableHierarchicalExtraction": null,
+      "DefaultAnswerUsedForExtraction": null
+    },
+    "ConfigureSemanticRanking": false
+  },
+  "Assets": {
+    "Synonyms": [],
+    "Qnas": [
+      {
+        "Id": 1,
+        "Answer": "El asistente de CaptaBot responde las 24 horas. Nuestros asesores atienden de lunes a viernes de 9:00 a. m. a 6:00 p. m. y los sábados de 9:00 a. m. a 1:00 p. m.",
+        "Source": "captabot",
+        "SourceDisplayName": null,
+        "Questions": [
+          "¿A qué hora atienden?",
+          "¿Cuál es su horario?",
+          "¿Atienden los sábados?",
+          "¿Hasta qué hora están abiertos?",
+          "¿Trabajan los domingos?"
+        ],
+        "Metadata": {
+          "system_metadata_qna_edited_manually": "true"
+        },
+        "Dialog": {
+          "IsContextOnly": false,
+          "Prompts": []
+        },
+        "ParentQnaIds": null,
+        "ActiveLearningSuggestions": [],
+        "IsDocumentText": false,
+        "LastUpdatedDateTime": "12/07/2026 17:08:34 +00:00"
+      },
+      {
+        "Id": 2,
+        "Answer": "Atendemos de forma virtual a empresas de todo el Perú.",
+        "Source": "captabot",
+        "SourceDisplayName": null,
+        "Questions": [
+          "¿Dónde están ubicados?",
+          "¿Cuál es su dirección?",
+          "¿Tienen oficina?",
+          "¿Cómo llego?",
+          "¿En qué distrito están?"
+        ],
+        "Metadata": {
+          "system_metadata_qna_edited_manually": "true"
+        },
+        "Dialog": {
+          "IsContextOnly": false,
+          "Prompts": []
+        },
+        "ParentQnaIds": null,
+        "ActiveLearningSuggestions": [],
+        "IsDocumentText": false,
+        "LastUpdatedDateTime": "12/07/2026 16:59:08 +00:00"
+      },
+      {
+        "Id": 3,
+        "Answer": "CaptaBot tiene tres planes: Básico, Profesional (recomendado) y Empresa. Precio según cotización. Incluye implementación con pago único. En Profesional y Empresa, los mensajes de WhatsApp que cobra Meta se facturan aparte, al costo.",
+        "Source": "captabot",
+        "SourceDisplayName": null,
+        "Questions": [
+          "¿Cuánto cuesta?",
+          "¿Qué precios tienen?",
+          "¿Cuánto cobran por una página web?",
+          "Quiero saber el precio",
+          "¿Tienen tarifas?"
+        ],
+        "Metadata": {
+          "system_metadata_qna_edited_manually": "true"
+        },
+        "Dialog": {
+          "IsContextOnly": false,
+          "Prompts": []
+        },
+        "ParentQnaIds": null,
+        "ActiveLearningSuggestions": [],
+        "IsDocumentText": false,
+        "LastUpdatedDateTime": "12/07/2026 16:59:08 +00:00"
+      },
+      {
+        "Id": 4,
+        "Answer": "CaptaBot es un asistente virtual para su empresa: responde consultas por chat web, WhatsApp y Telegram, capta y califica prospectos y avisa a su equipo de ventas.",
+        "Source": "captabot",
+        "SourceDisplayName": null,
+        "Questions": [
+          "¿Qué servicios ofrecen?",
+          "¿A qué se dedican?",
+          "¿Qué hacen?",
+          "¿Hacen páginas web?",
+          "¿Ofrecen marketing digital?"
+        ],
+        "Metadata": {
+          "system_metadata_qna_edited_manually": "true"
+        },
+        "Dialog": {
+          "IsContextOnly": false,
+          "Prompts": []
+        },
+        "ParentQnaIds": null,
+        "ActiveLearningSuggestions": [],
+        "IsDocumentText": false,
+        "LastUpdatedDateTime": "12/07/2026 17:08:34 +00:00"
+      },
+      {
+        "Id": 5,
+        "Answer": "CaptaBot se contrata por suscripción. Las formas y condiciones de pago se detallan en su cotización.",
+        "Source": "captabot",
+        "SourceDisplayName": null,
+        "Questions": [
+          "¿Cómo puedo pagar?",
+          "¿Aceptan Yape?",
+          "¿Puedo pagar con tarjeta?",
+          "¿Aceptan transferencia?",
+          "¿Puedo pagar en cuotas?"
+        ],
+        "Metadata": {
+          "system_metadata_qna_edited_manually": "true"
+        },
+        "Dialog": {
+          "IsContextOnly": false,
+          "Prompts": []
+        },
+        "ParentQnaIds": null,
+        "ActiveLearningSuggestions": [],
+        "IsDocumentText": false,
+        "LastUpdatedDateTime": "12/07/2026 17:08:34 +00:00"
+      },
+      {
+        "Id": 6,
+        "Answer": "El plazo de puesta en marcha depende de los canales y de sus preguntas frecuentes. Se lo indicamos en su cotización.",
+        "Source": "captabot",
+        "SourceDisplayName": null,
+        "Questions": [
+          "¿Cuánto demoran?",
+          "¿En cuánto tiempo lo entregan?",
+          "¿Cuál es el plazo?",
+          "¿Lo tienen para esta semana?",
+          "¿Cuántos días se demora?"
+        ],
+        "Metadata": {
+          "system_metadata_qna_edited_manually": "true"
+        },
+        "Dialog": {
+          "IsContextOnly": false,
+          "Prompts": []
+        },
+        "ParentQnaIds": null,
+        "ActiveLearningSuggestions": [],
+        "IsDocumentText": false,
+        "LastUpdatedDateTime": "12/07/2026 17:08:34 +00:00"
+      },
+      {
+        "Id": 7,
+        "Answer": "El soporte depende del plan: Básico, soporte por correo; Profesional, soporte por correo y WhatsApp; Empresa, soporte prioritario.",
+        "Source": "captabot",
+        "SourceDisplayName": null,
+        "Questions": [
+          "¿Tienen garantía?",
+          "¿Dan soporte después?",
+          "¿Qué pasa si algo falla?",
+          "¿Incluye mantenimiento?",
+          "¿Me ayudan después de la entrega?"
+        ],
+        "Metadata": {
+          "system_metadata_qna_edited_manually": "true"
+        },
+        "Dialog": {
+          "IsContextOnly": false,
+          "Prompts": []
+        },
+        "ParentQnaIds": null,
+        "ActiveLearningSuggestions": [],
+        "IsDocumentText": false,
+        "LastUpdatedDateTime": "12/07/2026 16:59:08 +00:00"
+      }
+    ]
+  }
+}

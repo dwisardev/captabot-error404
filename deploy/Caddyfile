@@ -1,0 +1,16 @@
+# HTTPS automático. /api, el chat insertable y sus fuentes van a la API; lo demás, al panel.
+{$DOMINIO} {
+	encode gzip
+	header Strict-Transport-Security "max-age=31536000"
+
+	# La portada de GitHub Pages carga el chat y sus fuentes desde otro dominio
+	header /fonts/* Access-Control-Allow-Origin "https://dwisardev.github.io"
+
+	@api path /api/* /chat/* /fonts/*
+	handle @api {
+		reverse_proxy api:8080
+	}
+	handle {
+		reverse_proxy panel:8080
+	}
+}

@@ -22,7 +22,11 @@ public record ProspectoResponse(
         // Automatización (HU13): cuándo se avisó al equipo, se recordó y se escribió al cliente
         OffsetDateTime avisoEnviadoEn,
         OffsetDateTime recordatorioEn,
-        OffsetDateTime seguimientoClienteEn
+        OffsetDateTime seguimientoClienteEn,
+        String empresa,
+        String rubro,
+        String correo,
+        String referencia
 ) {
 
     public static ProspectoResponse desde(Prospecto p) {
@@ -41,6 +45,10 @@ public record ProspectoResponse(
                 p.getCreadoEn(),
                 p.getAvisoEnviadoEn(),
                 p.getRecordatorioEn(),
-                p.getSeguimientoClienteEn());
+                p.getSeguimientoClienteEn(),
+                p.getEmpresa(),
+                p.getRubro(),
+                p.getCorreo(),
+                p.referencia());
     }
 }

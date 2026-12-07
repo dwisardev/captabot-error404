@@ -14,7 +14,14 @@ public sealed record Prospecto(
     string Etapa,
     string Canal,
     long? VendedorId,
-    DateTimeOffset CreadoEn);
+    DateTimeOffset CreadoEn,
+    DateTimeOffset? AvisoEnviadoEn = null,
+    DateTimeOffset? RecordatorioEn = null,
+    DateTimeOffset? SeguimientoClienteEn = null,
+    string? Empresa = null,
+    string? Rubro = null,
+    string? Correo = null,
+    string? Referencia = null);
 
 /// <summary>Una página de resultados. En la API la primera página es la 0.</summary>
 public sealed record PaginaResultado<T>(
@@ -37,6 +44,41 @@ public sealed record ReporteSemanal(DateOnly Semana, long Total, long Calientes,
 public sealed record EtapaEmbudo(string Etapa, long Total);
 
 public sealed record TasaConversion(long TotalProspectos, long Ganados, decimal TasaPorcentaje);
+
+/// <summary>Totales para los indicadores de la lista de prospectos (GET /api/prospectos/resumen).</summary>
+public sealed record ResumenProspectos(
+    long Total,
+    IReadOnlyDictionary<string, long> PorCanal,
+    IReadOnlyDictionary<string, long> PorCalificacion,
+    long CalientesSinContactar,
+    long NuevosHoy)
+{
+    public long DelCanal(string canal) => PorCanal is not null && PorCanal.TryGetValue(canal, out var n) ? n : 0;
+}
+
+/// <summary>Prospectos nuevos para la campana (GET /api/prospectos/recientes).</summary>
+public sealed record ProspectosRecientes(long UltimoId, IReadOnlyList<Prospecto> Prospectos);
+
+/// <summary>Chat de Telegram de un vendedor que recibe los avisos (HU13).</summary>
+public sealed record VendedorAviso(long ChatId, string Nombre, DateTimeOffset VinculadoEn);
+
+public sealed record EnviadosHoy(long Avisos, long Recordatorios, long Seguimientos);
+
+/// <summary>Estado de la automatización por Telegram y WhatsApp (GET /api/automatizacion).</summary>
+public sealed record EstadoAutomatizacion(
+    string Telegram,
+    string Whatsapp,
+    string WhatsappWebhook,
+    string AvisosVendedores,
+    bool CodigoConfigurado,
+    int RecordatorioMinutos,
+    int SeguimientoClienteMinutos,
+    bool SeguimientoWhatsappDisponible,
+    IReadOnlyList<VendedorAviso> Vendedores,
+    EnviadosHoy EnviadosHoy)
+{
+    public bool AvisosActivos => AvisosVendedores == "activo";
+}
 
 public sealed record UsuarioSolicitud(string Nombre, string Correo, string? Contrasena, string Rol);
 

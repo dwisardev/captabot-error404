@@ -39,6 +39,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f base-datos/scripts/01_crear_esquema.sql
           psql -v ON_ERROR_STOP=1 -f base-datos/scripts/02_vistas_reportes.sql
           psql -v ON_ERROR_STOP=1 -f base-datos/scripts/03_automatizacion.sql
+          psql -v ON_ERROR_STOP=1 -f base-datos/scripts/04_datos_empresa.sql
           psql -v ON_ERROR_STOP=1 -f base-datos/datos-prueba/01_datos_prueba.sql
           # El script de la automatización se puede volver a ejecutar en una base existente
           psql -v ON_ERROR_STOP=1 -f base-datos/scripts/03_automatizacion.sql
@@ -132,6 +133,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f base-datos/scripts/01_crear_esquema.sql
           psql -v ON_ERROR_STOP=1 -f base-datos/scripts/02_vistas_reportes.sql
           psql -v ON_ERROR_STOP=1 -f base-datos/scripts/03_automatizacion.sql
+          psql -v ON_ERROR_STOP=1 -f base-datos/scripts/04_datos_empresa.sql
           psql -v ON_ERROR_STOP=1 -f base-datos/datos-prueba/01_datos_prueba.sql
 
       - name: Compilar la API
@@ -141,7 +143,7 @@ jobs:
       - name: Iniciar la API
         run: |
           # Igual que en una laptop: la API lee el archivo .env de la raíz del proyecto
-          printf 'CAPTABOT_RECORDATORIO_MINUTOS=7\nTELEGRAM_CODIGO_VENTAS=codigo-ci\nWHATSAPP_VERIFY_TOKEN=verificacion-ci\nWHATSAPP_APP_SECRET=secreto-ci\n' > .env
+          printf 'CAPTABOT_RECORDATORIO_MINUTOS=7\nTELEGRAM_CODIGO_VENTAS=codigo-ci\nWHATSAPP_PROVEEDOR=twilio\nTWILIO_AUTH_TOKEN=token-ci\nTWILIO_WEBHOOK_URL=https://ci.example.com/api/whatsapp/webhook\n' > .env
           nohup java -jar api/target/captabot-api.jar > api.log 2>&1 &
           for i in $(seq 1 60); do
             curl -fs "$API/api/health" && exit 0
@@ -161,7 +163,7 @@ jobs:
           echo "$estado" | jq -e '.telegram == "apagado" and .automatizacion.avisosVendedores == "apagado" and .automatizacion.vendedoresVinculados == 0'
           echo "3. La página Automatización del panel tiene sus datos"
           curl -fs -H "X-API-Key: $CAPTABOT_API_KEY" "$API/api/automatizacion" | tee /dev/stderr \
-            | jq -e '.whatsappWebhook == "activo" and .whatsapp == "apagado" and .codigoConfigurado == true and (.vendedores | length) == 0 and .enviadosHoy.avisos == 0'
+            | jq -e '.whatsappWebhook == "activo" and .whatsapp == "apagado" and .whatsappProveedor == "twilio" and .codigoConfigurado == true and (.vendedores | length) == 0 and .enviadosHoy.avisos == 0'
           code=$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "X-API-Key: $CAPTABOT_API_KEY" "$API/api/automatizacion/vendedores/123")
           test "$code" = "404"
 
@@ -257,17 +259,18 @@ jobs:
           echo "2. El chat es público: responde sin la clave de la API"
           s=$(enviar "" "" | jq -r '.sesionId')
           enviar "$s" "¿Cuál es su horario?" | jq -e '.mensajes[0] | contains("lunes a viernes")'
-          enviar "$s" "No" | jq -e 'any(.opciones[]; . == "Quiero cotizar")'
+          enviar "$s" "No" | jq -e 'any(.opciones[]; . == "Quiero una demo")'
 
           echo "3. Conversación completa: el prospecto queda registrado y calificado"
-          for t in "Quiero cotizar" "Sí, acepto" "Chat CI" "12345"; do r=$(enviar "$s" "$t"); done
+          for t in "Quiero cotizar" "Sí, acepto" "Chat CI" "Empresa CI" "Comercio" "12345"; do r=$(enviar "$s" "$t"); done
           echo "$r" | jq -e '.mensajes[0] | contains("9 dígitos")'
-          for t in "987 111 222" "Marketing digital" "S/ 2,500" "Media: este mes"; do r=$(enviar "$s" "$t"); done
+          for t in "987 111 222" "chat@ci.example.com" "Plan Profesional" "S/ 2,500" "Este mes"; do r=$(enviar "$s" "$t"); done
           echo "4. Antes de registrar muestra el resumen y pide confirmación (HU04)"
-          echo "$r" | jq -e '.registrado == false and (.mensajes[0] | contains("Revisa tus datos")) and .opciones == ["Sí, registrar", "Corregir datos"]'
+          echo "$r" | jq -e '.registrado == false and (.mensajes[0] | contains("Revise sus datos")) and .opciones == ["Sí, registrar", "Corregir datos"]'
           test "$(psql -tAc "SELECT count(*) FROM prospectos WHERE nombre = 'Chat CI'")" = "0"
           r=$(enviar "$s" "Sí, registrar")
-          echo "$r" | jq -e '.registrado == true'
+          echo "$r" | jq -e '.registrado == true and (.mensajes[0] | test("CB-[2-9A-Z]{6}"))'
+          test "$(psql -tAc "SELECT empresa || '/' || rubro || '/' || correo FROM prospectos WHERE nombre = 'Chat CI'")" = "Empresa CI/Comercio/chat@ci.example.com"
           test "$(psql -tAc "SELECT telefono || '/' || calificacion || '/' || puntaje FROM prospectos WHERE nombre = 'Chat CI'")" = "987111222/TIBIO/65"
           echo "Chat del asistente verificado"
 
@@ -275,37 +278,37 @@ jobs:
         run: |
           set -e
           H="X-API-Key: $CAPTABOT_API_KEY"
-          echo "1. Meta verifica el webhook con el token"
-          test "$(curl -fs "$API/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=verificacion-ci&hub.challenge=4321")" = "4321"
-          code=$(curl -s -o /dev/null -w '%{http_code}' "$API/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=otro&hub.challenge=1")
-          test "$code" = "403"
+          URL_WA=https://ci.example.com/api/whatsapp/webhook
 
           ultimo=$(curl -fs -H "$H" "$API/api/prospectos/recientes" | jq '.ultimoId')
           echo "Último prospecto antes de WhatsApp: $ultimo"
 
-          # Envía al webhook un mensaje como lo haría Meta, firmado con el secreto de la app
+          # Envía al webhook un mensaje como lo haría Twilio: formulario firmado con HMAC-SHA1 (URL + campos ordenados)
           wa() {
-            cuerpo=$(jq -cn --arg id "$1" --argjson m "$2" \
-              '{object:"whatsapp_business_account",entry:[{id:"1",changes:[{field:"messages",value:{messaging_product:"whatsapp",contacts:[{wa_id:"51955777888",profile:{name:"Cliente WA"}}],messages:[($m + {from:"51955777888",id:$id,timestamp:"1"})]}}]}]}')
-            firma=$(printf '%s' "$cuerpo" | openssl dgst -sha256 -hmac secreto-ci | sed 's/^.*= //')
-            curl -fs -o /dev/null -X POST "$API/api/whatsapp/webhook" -H 'Content-Type: application/json' \
-              -H "X-Hub-Signature-256: sha256=$firma" --data-binary "$cuerpo"
+            firma=$(printf '%s' "${URL_WA}Body$2From""whatsapp:+51955777888""MessageSid$1""To""whatsapp:+14155238886" \
+              | openssl dgst -sha1 -hmac token-ci -binary | base64)
+            curl -fs -o /dev/null -X POST "$API/api/whatsapp/webhook" -H "X-Twilio-Signature: $firma" \
+              --data-urlencode "From=whatsapp:+51955777888" --data-urlencode "To=whatsapp:+14155238886" \
+              --data-urlencode "MessageSid=$1" --data-urlencode "Body=$2"
           }
-          echo "2. Una firma incorrecta se rechaza"
+          echo "1. Una firma incorrecta se rechaza (403)"
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/api/whatsapp/webhook" \
-            -H 'Content-Type: application/json' -H 'X-Hub-Signature-256: sha256=00' -d '{"entry":[]}')
-          test "$code" = "401"
+            -H 'X-Twilio-Signature: AAAA' -d 'From=whatsapp:+51955777888&Body=Hola&MessageSid=SMx')
+          test "$code" = "403"
 
-          echo "3. Conversación completa por WhatsApp"
-          wa wa1 '{"type":"text","text":{"body":"Quiero cotizar"}}'
-          wa wa2 '{"type":"text","text":{"body":"Sí, acepto"}}'
-          wa wa3 '{"type":"text","text":{"body":"Cliente WhatsApp CI"}}'
-          wa wa4 '{"type":"interactive","interactive":{"type":"button_reply","button_reply":{"id":"op:0","title":"Usar este número"}}}'
-          wa wa5 '{"type":"text","text":{"body":"Marketing digital"}}'
-          wa wa6 '{"type":"text","text":{"body":"S/ 2,500"}}'
-          wa wa7 '{"type":"interactive","interactive":{"type":"list_reply","list_reply":{"id":"op:1","title":"Media: este mes"}}}'
-          wa wa8 '{"type":"interactive","interactive":{"type":"button_reply","button_reply":{"id":"op:0","title":"Sí, registrar"}}}'
-          wa wa8 '{"type":"interactive","interactive":{"type":"button_reply","button_reply":{"id":"op:0","title":"Sí, registrar"}}}'
+          echo "2. Conversación completa por WhatsApp (opciones por número)"
+          wa wa1 'Quiero cotizar'
+          wa wa2 'Sí, acepto'
+          wa wa3 'Cliente WhatsApp CI'
+          wa wa4 'Empresa WA'
+          wa wa5 'Servicios'
+          wa wa6 '1'
+          wa wa7 'wa@ci.example.com'
+          wa wa8 'Plan Profesional'
+          wa wa9 'S/ 2,500'
+          wa wa10 '2'
+          wa wa11 '1'
+          wa wa11 '1'
           r=""
           for i in $(seq 1 20); do
             r=$(psql -tAc "SELECT canal || '/' || telefono || '/' || whatsapp_id || '/' || calificacion FROM prospectos WHERE nombre = 'Cliente WhatsApp CI'")
@@ -314,17 +317,17 @@ jobs:
           done
           echo "$r"
           test "$r" = "WHATSAPP/955777888/51955777888/TIBIO"
-          echo "4. Meta reenvía el mismo mensaje: no se registra dos veces"
+          echo "3. Twilio reenvía el mismo mensaje: no se registra dos veces"
           sleep 2
           test "$(psql -tAc "SELECT count(*) FROM prospectos WHERE nombre = 'Cliente WhatsApp CI'")" = "1"
 
-          echo "5. La campana del panel recibe el prospecto nuevo con su automatización"
+          echo "4. La campana del panel recibe el prospecto nuevo con su automatización"
           curl -fs -H "$H" "$API/api/prospectos/recientes?despuesDe=$ultimo" | tee /dev/stderr \
             | jq -e '.prospectos | map(.nombre) | index("Cliente WhatsApp CI") != null'
           curl -fs -H "$H" "$API/api/prospectos/recientes?despuesDe=$ultimo" \
             | jq -e '.prospectos[0] | has("avisoEnviadoEn") and has("recordatorioEn") and has("seguimientoClienteEn")'
 
-          echo "6. Indicadores de la lista"
+          echo "5. Indicadores de la lista"
           curl -fs -H "$H" "$API/api/prospectos/resumen" | tee /dev/stderr \
             | jq -e '.porCanal.WHATSAPP >= 3 and .porCanal.TELEGRAM >= 2 and .total >= 11 and (.porCalificacion | keys | length) == 3'
 

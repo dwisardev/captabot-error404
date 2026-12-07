@@ -15,6 +15,9 @@ class Conversacion {
     String contacto;
     EstadoConversacion estado = EstadoConversacion.MENU;
     String nombre;
+    String empresa;
+    String rubro;
+    String correo;
     String telefono;
     String servicio;
     BigDecimal presupuesto;
@@ -28,6 +31,9 @@ class Conversacion {
 
     void reiniciarDatos() {
         nombre = null;
+        empresa = null;
+        rubro = null;
+        correo = null;
         telefono = null;
         servicio = null;
         presupuesto = null;

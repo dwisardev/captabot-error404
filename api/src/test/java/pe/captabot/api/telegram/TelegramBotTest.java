@@ -8,6 +8,7 @@ import pe.captabot.api.chat.ConversacionService;
 import pe.captabot.api.chat.PreguntasAzure;
 import pe.captabot.api.chat.PreguntasLocales;
 import pe.captabot.api.chat.RespuestaChat;
+import pe.captabot.api.modelo.Prospecto;
 import pe.captabot.api.servicio.ProspectoService;
 import pe.captabot.api.web.ProspectoRequest;
 
@@ -15,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -54,6 +56,7 @@ class TelegramBotTest {
     void preparar() {
         telegram = new TelegramFalso();
         prospectos = mock(ProspectoService.class);
+        when(prospectos.registrar(any(), any(), any())).thenReturn(new Prospecto());
         ConversacionService chat = new ConversacionService(prospectos, new PreguntasAzure("", "", ""),
                 new PreguntasLocales());
         avisos = mock(AvisosService.class);
@@ -75,8 +78,8 @@ class TelegramBotTest {
 
         TelegramFalso.Enviado saludo = telegram.ultimo();
         assertThat(saludo.chatId()).isEqualTo(77);
-        assertThat(saludo.texto()).contains("Soy CaptaBot");
-        assertThat((List<?>) saludo.teclado().get("keyboard")).hasSize(4);
+        assertThat(saludo.texto()).contains("asistente de CaptaBot");
+        assertThat((List<?>) saludo.teclado().get("keyboard")).hasSize(3);
     }
 
     @Test
@@ -85,13 +88,16 @@ class TelegramBotTest {
         bot.atender(texto(77, "Quiero cotizar"));
         bot.atender(texto(77, "Sí, acepto"));
         bot.atender(texto(77, "Rosa Vega"));
+        bot.atender(texto(77, "Textiles Vega"));
+        bot.atender(texto(77, "Comercio"));
         assertThat(telegram.ultimo().teclado().toString()).contains("request_contact=true");
 
         bot.atender(contacto(77, "+51 987 654 321"));
-        bot.atender(texto(77, "Diseño web"));
+        bot.atender(texto(77, "rosa@textiles.pe"));
+        bot.atender(texto(77, "Plan Básico"));
         bot.atender(texto(77, "3000"));
         bot.atender(texto(77, "Alta: esta semana"));
-        assertThat(telegram.ultimo().texto()).contains("Revisa tus datos");
+        assertThat(telegram.ultimo().texto()).contains("Revise sus datos");
         assertThat(telegram.ultimo().teclado().toString()).contains("Sí, registrar", "Corregir datos");
         bot.atender(texto(77, "Sí, registrar"));
 
@@ -100,7 +106,7 @@ class TelegramBotTest {
         assertThat(datos.getValue().telefono()).isEqualTo("987654321");
         assertThat(datos.getValue().nombre()).isEqualTo("Rosa Vega");
         assertThat(telegram.enviados.get(telegram.enviados.size() - 2).texto())
-                .startsWith("Gracias, Rosa. Registramos tus datos");
+                .contains("Rosa, registramos su solicitud", "Código de referencia: CB-");
     }
 
     @Test
@@ -108,7 +114,7 @@ class TelegramBotTest {
         bot.atender(texto(1, "Quiero cotizar"));
         bot.atender(texto(2, "¿Cuál es su horario?"));
 
-        assertThat(telegram.enviados.get(0).texto()).contains("¿Estás de acuerdo?");
+        assertThat(telegram.enviados.get(0).texto()).contains("¿Está de acuerdo?");
         assertThat(telegram.enviados.get(1).texto()).contains("lunes a viernes");
     }
 

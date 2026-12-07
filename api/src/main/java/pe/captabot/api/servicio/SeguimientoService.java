@@ -55,6 +55,31 @@ public class SeguimientoService {
         return prospectos.save(prospecto);
     }
 
+    /**
+     * Pasa a «Contactado» un prospecto que sigue en «Nuevo»; en otra etapa no lo cambia. En el historial queda sin
+     * usuario (el panel lo muestra como «Sistema»), porque se marca desde el aviso de Telegram.
+     */
+    @Transactional
+    public Prospecto marcarContactado(Long prospectoId) {
+        Prospecto prospecto = buscarProspecto(prospectoId);
+        if (prospecto.getEtapa() != Etapa.NUEVO) {
+            return prospecto;
+        }
+        HistorialEtapa cambio = new HistorialEtapa();
+        cambio.setProspectoId(prospectoId);
+        cambio.setEtapaAnterior(Etapa.NUEVO);
+        cambio.setEtapaNueva(Etapa.CONTACTADO);
+        historial.save(cambio);
+
+        prospecto.setEtapa(Etapa.CONTACTADO);
+        return prospectos.save(prospecto);
+    }
+
+    @Transactional(readOnly = true)
+    public Prospecto buscar(Long prospectoId) {
+        return buscarProspecto(prospectoId);
+    }
+
     @Transactional(readOnly = true)
     public List<HistorialEtapa> historial(Long prospectoId) {
         buscarProspecto(prospectoId);

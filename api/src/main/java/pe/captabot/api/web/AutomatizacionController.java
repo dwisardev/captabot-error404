@@ -43,6 +43,7 @@ public class AutomatizacionController {
         Map<String, Object> estado = new LinkedHashMap<>();
         estado.put("telegram", telegram.estaConfigurado() ? "activo" : "apagado");
         estado.put("whatsapp", whatsapp.estaConfigurado() ? "activo" : "apagado");
+        estado.put("whatsappProveedor", whatsapp.proveedor().nombre());
         estado.put("whatsappWebhook", whatsapp.webhookActivo() ? "activo" : "apagado");
         estado.put("avisosVendedores", avisos.avisosActivos() ? "activo" : "apagado");
         estado.put("codigoConfigurado", avisos.codigoConfigurado());

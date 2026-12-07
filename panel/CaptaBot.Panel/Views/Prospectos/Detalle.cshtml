@@ -2,27 +2,64 @@
 @{
     var p = Model.Prospecto;
     ViewData["Title"] = p.Nombre;
+    var filasAutomatizacion = FilasAutomatizacion.Crear(p, Model.Automatizacion, DateTimeOffset.UtcNow);
 }
-<p><a asp-action="Index" class="volver">← Volver a la lista</a></p>
+<a asp-action="Index" class="volver"><svg class="ico" aria-hidden="true"><use href="#i-atras" /></svg>Volver a la lista</a>
 
-<div class="encabezado">
-    <h1>@p.Nombre</h1>
-    <div class="chips">
-        <span class="@Etiquetas.ClaseCalificacion(p.Calificacion)">@Etiquetas.TextoCalificacion(p.Calificacion) · @p.Puntaje puntos</span>
-        <span class="@Etiquetas.ClaseEtapa(p.Etapa)">@Etiquetas.TextoEtapa(p.Etapa)</span>
+<section class="tarjeta perfil">
+    <span class="avatar avatar-grande @Presentacion.ClaseAvatar(p.Id)" aria-hidden="true">@Presentacion.Iniciales(p.Nombre)</span>
+    <div class="perfil-datos">
+        <h1>@Presentacion.Nombre(p.Nombre)</h1>
+        <div class="chips">
+            <span class="@Etiquetas.ClaseCalificacion(p.Calificacion)">@Etiquetas.TextoCalificacion(p.Calificacion) · @p.Puntaje puntos</span>
+            <span class="@Etiquetas.ClaseEtapa(p.Etapa)">@Etiquetas.TextoEtapa(p.Etapa)</span>
+            <span class="@Etiquetas.ClaseCanal(p.Canal)">
+                <svg class="ico" aria-hidden="true"><use href="@Etiquetas.IconoCanal(p.Canal)" /></svg>@Etiquetas.TextoCanal(p.Canal)
+            </span>
+        </div>
+        <div class="perfil-acciones">
+            <a href="tel:@p.Telefono" class="boton"><svg class="ico" aria-hidden="true"><use href="#i-telefono" /></svg>Llamar</a>
+            <a href="@Etiquetas.WhatsApp(p.Telefono)" target="_blank" rel="noopener" class="boton boton-verde"><svg class="ico" aria-hidden="true"><use href="#i-chat" /></svg>WhatsApp</a>
+        </div>
     </div>
-</div>
+    <div>
+        <div class="puntaje-envoltorio" role="img" aria-label="Puntaje @p.Puntaje de 100">
+            <div class="puntaje color-@p.Calificacion.ToLowerInvariant()" style="--p: @Math.Clamp(p.Puntaje, 0, 100)"></div>
+            <div class="puntaje-centro"><strong>@p.Puntaje</strong><span>de 100</span></div>
+        </div>
+        <span class="puntaje-etiqueta">Puntaje</span>
+    </div>
+</section>
 
 <div class="rejilla">
     <section class="tarjeta">
         <h2>Datos del prospecto</h2>
         <dl class="datos">
+            @if (p.Referencia is not null)
+            {
+                <dt>Referencia</dt>
+                <dd>@p.Referencia</dd>
+            }
+            @if (p.Empresa is not null)
+            {
+                <dt>Empresa</dt>
+                <dd>@p.Empresa</dd>
+            }
+            @if (p.Rubro is not null)
+            {
+                <dt>Rubro</dt>
+                <dd>@p.Rubro</dd>
+            }
+            @if (p.Correo is not null)
+            {
+                <dt>Correo</dt>
+                <dd><a href="mailto:@p.Correo">@p.Correo</a></dd>
+            }
             <dt>Teléfono</dt>
             <dd>
-                <a href="tel:@p.Telefono">@p.Telefono</a> ·
-                <a href="@Etiquetas.WhatsApp(p.Telefono)" target="_blank" rel="noopener">WhatsApp</a>
+                <a href="tel:@p.Telefono">@p.Telefono</a>
             </dd>
-            <dt>Servicio de interés</dt>
+            <dt>Plan de interés</dt>
             <dd>@p.ServicioInteres</dd>
             <dt>Presupuesto</dt>
             <dd>@Etiquetas.Soles(p.Presupuesto)</dd>
@@ -63,6 +100,24 @@
             </ul>
         }
     </section>
+
+    <section class="tarjeta" id="automatizacion">
+        <h2>Automatización</h2>
+        <ul class="auto-filas">
+            @foreach (var fila in filasAutomatizacion)
+            {
+                <li class="auto-fila auto-@fila.Estado">
+                    <span class="auto-icono" aria-hidden="true">
+                        <svg class="ico"><use href="@(fila.Estado switch { FilasAutomatizacion.Enviado => "#i-ok", FilasAutomatizacion.Programado => "#i-reloj", FilasAutomatizacion.Pendiente => "#i-reloj", _ => "#i-equis" })" /></svg>
+                    </span>
+                    <span class="auto-datos">
+                        <strong>@fila.Titulo</strong>
+                        <span class="sutil">@fila.Texto</span>
+                    </span>
+                </li>
+            }
+        </ul>
+    </section>
 </div>
 
 <section class="tarjeta">
@@ -71,12 +126,12 @@
         <label for="contenido" class="oculto">Nueva nota</label>
         <textarea id="contenido" name="contenido" rows="3" maxlength="2000"
                   placeholder="¿Qué se habló con el cliente? Ej.: pidió la cotización por correo"></textarea>
-        <button type="submit" class="boton">Agregar nota</button>
+        <button type="submit" class="boton"><svg class="ico" aria-hidden="true"><use href="#i-mas" /></svg>Agregar nota</button>
     </form>
 
     @if (Model.Notas.Count == 0)
     {
-        <p class="sutil">Todavía no hay notas.</p>
+        <p class="sutil">Todavía no hay notas. Escribe la primera arriba.</p>
     }
     else
     {
@@ -85,8 +140,9 @@
             {
                 <li class="nota">
                     <div class="nota-cabecera">
-                        <strong>@nota.Autor</strong>
-                        <span class="sutil">
+                        <span class="avatar avatar-chico @Presentacion.ClaseAvatar(nota.AutorId)" aria-hidden="true">@Presentacion.Iniciales(nota.Autor)</span>
+                        <strong>@Presentacion.Nombre(nota.Autor)</strong>
+                        <span class="sutil fecha">
                             @Etiquetas.FechaHora(nota.CreadoEn)
                             @if (nota.EditadoEn is { } editada)
                             {

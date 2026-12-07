@@ -3,11 +3,54 @@
     ViewData["Title"] = "Prospectos";
     var f = Model.Filtro;
     string? Iso(DateOnly? fecha) => fecha?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    var lista = Model.Resultado.Contenido;
 }
 <div class="encabezado">
-    <h1>Prospectos</h1>
-    <p class="sutil">@Model.Resultado.TotalElementos registrados · los calientes aparecen primero</p>
+    <div>
+        <h1>Prospectos</h1>
+        <p class="sutil">@Model.Resultado.TotalElementos registrados · los calientes aparecen primero</p>
+    </div>
 </div>
+
+@if (Model.Resumen is { } r)
+{
+    var totalCanales = Math.Max(1, r.DelCanal("CHAT_WEB") + r.DelCanal("TELEGRAM") + r.DelCanal("WHATSAPP"));
+    <div class="indicadores">
+        <div class="tarjeta indicador ind-total">
+            <span class="indicador-icono"><svg class="ico" aria-hidden="true"><use href="#i-usuarios" /></svg></span>
+            <span><span class="indicador-valor">@r.Total</span><span class="indicador-texto">Prospectos en total</span></span>
+        </div>
+        <div class="tarjeta indicador ind-nuevo">
+            <span class="indicador-icono"><svg class="ico" aria-hidden="true"><use href="#i-chispa" /></svg></span>
+            <span><span class="indicador-valor">@r.NuevosHoy</span><span class="indicador-texto">Nuevos hoy</span></span>
+        </div>
+        <div class="tarjeta indicador ind-caliente">
+            <span class="indicador-icono"><svg class="ico" aria-hidden="true"><use href="#i-llama" /></svg></span>
+            <span><span class="indicador-valor">@r.CalientesSinContactar</span><span class="indicador-texto">Calientes sin contactar</span></span>
+        </div>
+        <div class="tarjeta indicador-canales" role="group" aria-label="Prospectos por canal">
+            <div class="canales-barra" aria-hidden="true">
+                @foreach (var (canal, clase) in new[] { ("CHAT_WEB", "web"), ("TELEGRAM", "telegram"), ("WHATSAPP", "whatsapp") })
+                {
+                    if (r.DelCanal(canal) > 0)
+                    {
+                        <span class="canal-@clase" style="flex: @r.DelCanal(canal)"></span>
+                    }
+                }
+                @if (r.Total == 0)
+                {
+                    <span class="canal-vacio" style="flex: 1"></span>
+                }
+            </div>
+            <ul class="canales-leyenda">
+                @foreach (var (canal, clase) in new[] { ("CHAT_WEB", "web"), ("TELEGRAM", "telegram"), ("WHATSAPP", "whatsapp") })
+                {
+                    <li><i class="punto canal-@clase"></i>@Etiquetas.TextoCanal(canal) <strong>@r.DelCanal(canal)</strong></li>
+                }
+            </ul>
+        </div>
+    </div>
+}
 
 <form method="get" asp-action="Index" class="filtros tarjeta">
     <div>
@@ -33,7 +76,7 @@
         <input id="hasta" name="hasta" type="date" value="@Iso(f.Hasta)" />
     </div>
     <div class="acciones-filtro">
-        <button type="submit" class="boton">Filtrar</button>
+        <button type="submit" class="boton"><svg class="ico" aria-hidden="true"><use href="#i-filtro" /></svg>Filtrar</button>
         @if (f.TieneFiltros)
         {
             <a asp-action="Index" class="boton boton-claro">Limpiar</a>
@@ -43,16 +86,22 @@
 
 <div asp-validation-summary="ModelOnly" class="aviso aviso-error"></div>
 
-@if (Model.Resultado.Contenido.Count == 0)
+@if (lista.Count == 0)
 {
     <section class="tarjeta vacio">
-        <p>No hay prospectos con estos filtros.</p>
+        <div class="vacio-icono"><svg class="ico" aria-hidden="true"><use href="#i-bandeja" /></svg></div>
+        <strong>No hay prospectos con estos filtros</strong>
+        <p>Prueba con otras fechas o quita los filtros para ver todos los registros.</p>
+        @if (f.TieneFiltros)
+        {
+            <p style="margin-top: 1rem"><a asp-action="Index" class="boton boton-claro">Limpiar filtros</a></p>
+        }
     </section>
 }
 else
 {
     <div class="tabla-contenedor tarjeta">
-        <table class="tabla">
+        <table class="tabla tabla-apilada">
             <thead>
                 <tr>
                     <th>Nombre</th>
@@ -65,19 +114,26 @@ else
                 </tr>
             </thead>
             <tbody>
-                @foreach (var p in Model.Resultado.Contenido)
+                @foreach (var p in lista)
                 {
                     <tr>
-                        <td>
-                            <a asp-action="Detalle" asp-route-id="@p.Id" class="enlace-fuerte">@p.Nombre</a>
-                            <div class="sutil">@Etiquetas.TextoCanal(p.Canal)</div>
+                        <td class="celda-principal">
+                            <div class="persona">
+                                <span class="avatar @Presentacion.ClaseAvatar(p.Id)" aria-hidden="true">@Presentacion.Iniciales(p.Nombre)</span>
+                                <div class="persona-datos">
+                                    <a asp-action="Detalle" asp-route-id="@p.Id" class="enlace-fuerte">@Presentacion.Nombre(p.Nombre)</a>
+                                    <span class="@Etiquetas.ClaseCanal(p.Canal)" style="width: fit-content; margin-top: .2rem">
+                                        <svg class="ico" aria-hidden="true"><use href="@Etiquetas.IconoCanal(p.Canal)" /></svg>@Etiquetas.TextoCanal(p.Canal)
+                                    </span>
+                                </div>
+                            </div>
                         </td>
-                        <td><a href="tel:@p.Telefono">@p.Telefono</a></td>
-                        <td>@p.ServicioInteres</td>
-                        <td><span class="@Etiquetas.ClaseCalificacion(p.Calificacion)">@Etiquetas.TextoCalificacion(p.Calificacion) · @p.Puntaje</span></td>
-                        <td><span class="@Etiquetas.ClaseEtapa(p.Etapa)">@Etiquetas.TextoEtapa(p.Etapa)</span></td>
-                        <td>@Etiquetas.FechaHora(p.CreadoEn)</td>
-                        <td><a asp-action="Detalle" asp-route-id="@p.Id" class="boton boton-claro boton-chico">Ver</a></td>
+                        <td data-etiqueta="Teléfono"><a href="tel:@p.Telefono" class="telefono">@p.Telefono</a></td>
+                        <td data-etiqueta="Servicio">@p.ServicioInteres</td>
+                        <td data-etiqueta="Calificación"><span class="@Etiquetas.ClaseCalificacion(p.Calificacion)">@Etiquetas.TextoCalificacion(p.Calificacion) · @p.Puntaje</span></td>
+                        <td data-etiqueta="Etapa"><span class="@Etiquetas.ClaseEtapa(p.Etapa)">@Etiquetas.TextoEtapa(p.Etapa)</span></td>
+                        <td data-etiqueta="Registrado">@Etiquetas.FechaHora(p.CreadoEn)</td>
+                        <td class="celda-accion"><a asp-action="Detalle" asp-route-id="@p.Id" class="boton boton-claro boton-chico">Ver</a></td>
                     </tr>
                 }
             </tbody>

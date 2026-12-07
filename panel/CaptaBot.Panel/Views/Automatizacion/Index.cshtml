@@ -1,0 +1,121 @@
+@model EstadoAutomatizacion
+@{
+    ViewData["Title"] = "Automatización";
+    string Chip(string estado) => estado == "activo" ? "chip chip-activo" : "chip chip-inactivo";
+    string Texto(string estado) => estado == "activo" ? "Activo" : "Apagado";
+}
+<div class="encabezado">
+    <div>
+        <h1>Automatización</h1>
+        <p class="sutil">Avisos al equipo y seguimiento a los clientes por Telegram y WhatsApp</p>
+    </div>
+</div>
+
+@if (!Model.AvisosActivos)
+{
+    <div class="aviso aviso-error" role="status">
+        <svg class="ico" aria-hidden="true"><use href="#i-alerta" /></svg>
+        <span>
+            @if (!Model.CodigoConfigurado)
+            {
+                <text>Los avisos al equipo están apagados porque falta configurar el código de ventas en el archivo .env.</text>
+            }
+            else if (Model.Vendedores.Count == 0)
+            {
+                <text>Los avisos al equipo están apagados porque todavía no hay vendedores vinculados.</text>
+            }
+            else
+            {
+                <text>Los avisos al equipo están apagados. Revisa que el bot de Telegram esté configurado.</text>
+            }
+        </span>
+    </div>
+}
+
+<div class="rejilla">
+    <section class="tarjeta">
+        <h2>Estado de los canales</h2>
+        <ul class="estado-lista">
+            <li><span class="estado-nombre"><svg class="ico" aria-hidden="true"><use href="#i-enviar" /></svg>Telegram</span><span class="@Chip(Model.Telegram)">@Texto(Model.Telegram)</span></li>
+            <li><span class="estado-nombre"><svg class="ico" aria-hidden="true"><use href="#i-whatsapp" /></svg>WhatsApp</span><span class="@Chip(Model.Whatsapp)">@Texto(Model.Whatsapp)</span></li>
+            <li><span class="estado-nombre"><svg class="ico" aria-hidden="true"><use href="#i-globo" /></svg>Webhook de WhatsApp</span><span class="@Chip(Model.WhatsappWebhook)">@Texto(Model.WhatsappWebhook)</span></li>
+            <li><span class="estado-nombre"><svg class="ico" aria-hidden="true"><use href="#i-campana" /></svg>Avisos al equipo</span><span class="@Chip(Model.AvisosVendedores)">@Texto(Model.AvisosVendedores)</span></li>
+        </ul>
+    </section>
+
+    <section class="tarjeta">
+        <h2>Tiempos configurados</h2>
+        <dl class="datos">
+            <dt>Recordatorio al equipo</dt>
+            <dd>a los @Model.RecordatorioMinutos min sin contactar</dd>
+            <dt>Seguimiento al cliente</dt>
+            <dd>a los @Model.SeguimientoClienteMinutos min del registro</dd>
+            <dt>Seguimiento por WhatsApp</dt>
+            <dd>@(Model.SeguimientoWhatsappDisponible ? "Disponible" : "No disponible")</dd>
+        </dl>
+    </section>
+</div>
+
+<div class="indicadores">
+    <div class="tarjeta indicador ind-total">
+        <span class="indicador-icono"><svg class="ico" aria-hidden="true"><use href="#i-campana" /></svg></span>
+        <span><span class="indicador-valor">@Model.EnviadosHoy.Avisos</span><span class="indicador-texto">Avisos enviados hoy</span></span>
+    </div>
+    <div class="tarjeta indicador ind-tibio">
+        <span class="indicador-icono"><svg class="ico" aria-hidden="true"><use href="#i-reloj" /></svg></span>
+        <span><span class="indicador-valor">@Model.EnviadosHoy.Recordatorios</span><span class="indicador-texto">Recordatorios hoy</span></span>
+    </div>
+    <div class="tarjeta indicador ind-ganado">
+        <span class="indicador-icono"><svg class="ico" aria-hidden="true"><use href="#i-chat" /></svg></span>
+        <span><span class="indicador-valor">@Model.EnviadosHoy.Seguimientos</span><span class="indicador-texto">Seguimientos a clientes hoy</span></span>
+    </div>
+</div>
+
+<section class="tarjeta">
+    <div class="encabezado-seccion">
+        <h2>Vendedores que reciben avisos</h2>
+        <span class="chip chip-canal">@Model.Vendedores.Count vinculados</span>
+    </div>
+    <p class="sutil instruccion">Para recibir avisos, escribe <code>/vendedor &lt;código&gt;</code> al bot de Telegram.</p>
+
+    @if (Model.Vendedores.Count == 0)
+    {
+        <div class="vacio vacio-chico">
+            <div class="vacio-icono"><svg class="ico" aria-hidden="true"><use href="#i-usuarios" /></svg></div>
+            <strong>Todavía no hay vendedores vinculados</strong>
+            <p>Cuando alguien escriba el comando al bot, aparecerá aquí.</p>
+        </div>
+    }
+    else
+    {
+        <div class="tabla-contenedor">
+            <table class="tabla tabla-apilada">
+                <thead>
+                    <tr><th>Vendedor</th><th>Vinculado</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var v in Model.Vendedores)
+                    {
+                        <tr>
+                            <td class="celda-principal">
+                                <div class="persona">
+                                    <span class="avatar @Presentacion.ClaseAvatar(v.ChatId)" aria-hidden="true">@Presentacion.Iniciales(v.Nombre)</span>
+                                    <div class="persona-datos"><strong>@Presentacion.Nombre(v.Nombre)</strong></div>
+                                </div>
+                            </td>
+                            <td data-etiqueta="Vinculado">@Etiquetas.FechaHora(v.VinculadoEn)</td>
+                            <td class="acciones">
+                                <div class="acciones-fila">
+                                    <form asp-action="QuitarVendedor" asp-route-chatId="@v.ChatId" method="post"
+                                          onsubmit="return confirm('¿Quitar a este vendedor de los avisos?');">
+                                        <button type="submit" class="boton boton-chico boton-peligro">Quitar</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
