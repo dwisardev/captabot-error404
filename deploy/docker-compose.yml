@@ -1,0 +1,90 @@
+# CaptaBot en producción (VM). Desde la raíz del repositorio:
+#   docker compose -f deploy/docker-compose.yml --env-file .env up -d --build
+# Solo Caddy publica puertos; la base de datos, la API y el panel quedan en la red interna.
+name: captabot
+
+x-comun: &comun
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  db:
+    <<: *comun
+    image: postgres:16
+    environment:
+      POSTGRES_USER: captabot
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?falta DB_PASSWORD en .env}
+      POSTGRES_DB: captabot
+    volumes:
+      - datos:/var/lib/postgresql/data
+      # Solo se ejecutan la primera vez (volumen vacío). Sin datos de prueba.
+      - ../base-datos/scripts/01_crear_esquema.sql:/docker-entrypoint-initdb.d/01_crear_esquema.sql:ro
+      - ../base-datos/scripts/02_vistas_reportes.sql:/docker-entrypoint-initdb.d/02_vistas_reportes.sql:ro
+      - ../base-datos/scripts/03_automatizacion.sql:/docker-entrypoint-initdb.d/03_automatizacion.sql:ro
+      - ../base-datos/scripts/04_datos_empresa.sql:/docker-entrypoint-initdb.d/04_datos_empresa.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U captabot -d captabot"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    mem_limit: 512m
+
+  api:
+    <<: *comun
+    build: ../api
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/captabot
+      DB_USER: captabot
+      DB_PASSWORD: ${DB_PASSWORD}
+      CAPTABOT_API_KEY: ${CAPTABOT_API_KEY:?falta CAPTABOT_API_KEY en .env}
+      CAPTABOT_URL_PUBLICA: ${CAPTABOT_URL_PUBLICA}
+      CAPTABOT_CHAT_ORIGENES: ${CAPTABOT_CHAT_ORIGENES}
+      CAPTABOT_MARCA: ${CAPTABOT_MARCA:-}
+      AZURE_LANGUAGE_ENDPOINT: ${AZURE_LANGUAGE_ENDPOINT:-}
+      AZURE_LANGUAGE_KEY: ${AZURE_LANGUAGE_KEY:-}
+      AZURE_LANGUAGE_PROYECTO: ${AZURE_LANGUAGE_PROYECTO:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CODIGO_VENTAS: ${TELEGRAM_CODIGO_VENTAS:-}
+      CAPTABOT_RECORDATORIO_MINUTOS: ${CAPTABOT_RECORDATORIO_MINUTOS:-120}
+      CAPTABOT_SEGUIMIENTO_MINUTOS: ${CAPTABOT_SEGUIMIENTO_MINUTOS:-1440}
+      WHATSAPP_PROVEEDOR: ${WHATSAPP_PROVEEDOR:-meta}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-v26.0}
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60
+    depends_on:
+      db: { condition: service_healthy }
+    mem_limit: 1g
+
+  panel:
+    <<: *comun
+    build: ../panel
+    environment:
+      CaptabotApi__UrlBase: http://api:8080
+      CaptabotApi__ClaveApi: ${CAPTABOT_API_KEY}
+      # Detrás de Caddy: respeta que el visitante llegó por HTTPS (cookie segura)
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    depends_on: [api]
+    mem_limit: 384m
+
+  caddy:
+    <<: *comun
+    image: caddy:2
+    environment:
+      DOMINIO: ${DOMINIO:?falta DOMINIO en .env}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificados:/data
+      - caddy_config:/config
+    depends_on: [api, panel]
+    mem_limit: 128m
+
+volumes:
+  datos:
+  certificados:
+  caddy_config:
