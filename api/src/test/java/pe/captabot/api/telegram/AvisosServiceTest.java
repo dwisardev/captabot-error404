@@ -102,7 +102,7 @@ class AvisosServiceTest {
     void sinCodigoEnElEnvLosAvisosEstanApagados() {
         AvisosService sinCodigo = crear(telegram, "");
 
-        assertThat(sinCodigo.vincular(9L, "Ana", "clave-123")).contains("TELEGRAM_CODIGO_VENTAS");
+        assertThat(sinCodigo.vincular(9L, "Ana", "clave-123")).contains("no están disponibles").doesNotContain("TELEGRAM_CODIGO_VENTAS", ".env");
         assertThat(sinCodigo.avisosActivos()).isFalse();
         assertThat(avisos.avisosActivos()).isTrue();
         verify(vendedores, never()).save(any());
@@ -126,7 +126,8 @@ class AvisosServiceTest {
 
         assertThat(telegram.enviados).extracting(TelegramBotTest.TelegramFalso.Enviado::chatId).containsExactly(9L, 10L);
         assertThat(telegram.ultimo().texto()).startsWith("🔥 Nuevo prospecto caliente (85 puntos)")
-                .contains("Valeria Ríos", "945 123 678", "S/ 3,500.00", "alta (esta semana)", "Chat web");
+                .contains("Valeria Ríos", "945 123 678", "S/ 3,500.00", "alta (esta semana)", "Chat web", "Plan de interés: ")
+                .contains("Chat web");
         assertThat(telegram.ultimo().teclado().toString()).contains("https://wa.me/51945123678");
         verify(prospectos).marcarAvisoEnviado(5L, AHORA);
     }
@@ -194,7 +195,7 @@ class AvisosServiceTest {
 
         assertThat(telegram.ultimo().chatId()).isEqualTo(77L);
         assertThat(telegram.ultimo().texto()).startsWith("Hola, Rosa 👋").contains("Diseño web", "945 123 678");
-        assertThat(telegram.ultimo().teclado().toString()).contains("Quiero cotizar");
+        assertThat(telegram.ultimo().teclado().toString()).contains("Quiero una demo");
         verify(prospectos).marcarSeguimiento(5L, AHORA);
         verify(whatsapp, never()).enviar(any(), any(), any());
     }

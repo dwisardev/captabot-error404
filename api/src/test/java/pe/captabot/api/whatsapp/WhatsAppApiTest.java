@@ -72,7 +72,7 @@ class WhatsAppApiTest {
 
         api.enviar("51955777888", "Hola", List.of("Sí"));
 
-        assertThat(llamadas).containsExactly(new Llamada("whatsapp:+51955777888", "Hola\n\nResponde con el número o escribe tu respuesta:\n1. Sí"));
+        assertThat(llamadas).containsExactly(new Llamada("whatsapp:+51955777888", "Hola\n\nResponda con el número o escriba su respuesta:\n1. Sí"));
         assertThat(api.estaConfigurado()).isTrue();
     }
 

@@ -15,12 +15,12 @@ class PreguntasLocalesTest {
     @CsvSource(delimiter = '|', value = {
             "¿A qué hora atienden?|lunes a viernes",
             "¿Trabajan los sábados?|lunes a viernes",
-            "¿Dónde están ubicados?|Av. Principal",
-            "¿Qué servicios ofrecen?|diseño de páginas web",
-            "¿Cuánto cuesta una página web?|parte de S/ 800",
-            "¿Puedo pagar con Yape?|Yape, Plin",
-            "¿Cuánto demoran en entregar?|días hábiles",
-            "¿Tienen garantía?|30 días de soporte"
+            "¿Dónde están ubicados?|todo el Perú",
+            "¿Qué servicios ofrecen?|asistente virtual",
+            "¿Cuánto cuesta el asistente?|Profesional (recomendado)",
+            "¿Puedo pagar con Yape?|suscripción",
+            "¿Cuánto demoran en entregar?|puesta en marcha",
+            "¿Tienen garantía?|soporte depende del plan"
     })
     void reconoceCadaPreguntaFrecuente(String pregunta, String fragmento) {
         assertThat(motor.responder(pregunta)).hasValueSatisfying(r -> assertThat(r).contains(fragmento));

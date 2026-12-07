@@ -266,12 +266,12 @@ public class WhatsAppApi {
         return cuerpo;
     }
 
-    /** Texto de Twilio con las opciones numeradas: «1. Quiero cotizar». */
+    /** Texto de Twilio con las opciones numeradas: «1. Ver planes». */
     static String cuerpoTwilio(String texto, List<String> opciones) {
         StringBuilder todo = new StringBuilder(texto == null ? "" : texto);
         List<String> lista = opciones == null ? List.of() : opciones;
         if (!lista.isEmpty()) {
-            todo.append("\n\nResponde con el número o escribe tu respuesta:");
+            todo.append("\n\nResponda con el número o escriba su respuesta:");
         }
         for (int i = 0; i < lista.size(); i++) {
             todo.append('\n').append(i + 1).append(". ").append(lista.get(i));

@@ -29,7 +29,8 @@ import java.util.concurrent.Executors;
 public class WhatsAppBot implements DisposableBean {
 
     static final String USAR_NUMERO = "📱 Usar este número";
-    static final String SOLO_TEXTO = "Por ahora solo entiendo mensajes de texto.";
+    static final String SOLO_TEXTO = "Disculpe, por ahora solo puedo leer mensajes de texto. Escriba su consulta, "
+            + "«menú» para ver las opciones o «asesor» para hablar con una persona.";
     private static final int MAXIMO_RECORDADOS = 1000;
 
     private static final Logger log = LoggerFactory.getLogger(WhatsAppBot.class);

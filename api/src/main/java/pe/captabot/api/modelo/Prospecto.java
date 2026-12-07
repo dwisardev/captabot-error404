@@ -11,12 +11,18 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
 
 /** Prospecto captado por el asistente virtual. Tabla: prospectos. */
 @Entity
 @Table(name = "prospectos")
 public class Prospecto {
+
+    /** Sin 0, O, 1 ni I para que el código se pueda dictar. */
+    private static final String LETRAS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -27,6 +33,15 @@ public class Prospecto {
 
     @Column(nullable = false, length = 9)
     private String telefono;
+
+    @Column(length = 120)
+    private String empresa;
+
+    @Column(length = 80)
+    private String rubro;
+
+    @Column(length = 150)
+    private String correo;
 
     @Column(name = "servicio_interes", nullable = false, length = 120)
     private String servicioInteres;
@@ -84,6 +99,33 @@ public class Prospecto {
             creadoEn = OffsetDateTime.now();
         }
     }
+
+    /**
+     * Código que se entrega al cliente (por ejemplo CB-7K3F9Q). Se calcula del registro, así no se guarda aparte
+     * ni muestra el id de la base de datos.
+     */
+    public String referencia() {
+        String base = id + ":" + (creadoEn == null ? 0 : creadoEn.toEpochSecond());
+        try {
+            byte[] huella = MessageDigest.getInstance("SHA-256").digest(base.getBytes(StandardCharsets.UTF_8));
+            StringBuilder codigo = new StringBuilder("CB-");
+            for (int i = 0; i < 6; i++) {
+                codigo.append(LETRAS.charAt((huella[i] & 0xff) % LETRAS.length()));
+            }
+            return codigo.toString();
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    public String getEmpresa() { return empresa; }
+    public void setEmpresa(String empresa) { this.empresa = empresa; }
+
+    public String getRubro() { return rubro; }
+    public void setRubro(String rubro) { this.rubro = rubro; }
+
+    public String getCorreo() { return correo; }
+    public void setCorreo(String correo) { this.correo = correo; }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

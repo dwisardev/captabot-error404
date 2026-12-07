@@ -29,7 +29,8 @@
     var avatar = crear("div", "cb-avatar");
     avatar.innerHTML = icono("M12 8V4H8", "M4 8h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z", "M2 14h2", "M20 14h2", "M15 13v2", "M9 13v2");
     var titulo = crear("div");
-    titulo.appendChild(crear("strong", null, "CaptaBot"));
+    var nombreMarca = crear("strong", null, "CaptaBot");
+    titulo.appendChild(nombreMarca);
     titulo.appendChild(crear("span", null, "En línea · responde al instante"));
     var cerrar = crear("button", "cb-cerrar");
     cerrar.innerHTML = icono("M18 6 6 18", "m6 6 12 12");
@@ -47,15 +48,15 @@
     var entrada = crear("input");
     entrada.type = "text";
     entrada.maxLength = 500;
-    entrada.placeholder = "Escribe tu mensaje…";
-    entrada.setAttribute("aria-label", "Tu mensaje");
+    entrada.placeholder = "Escriba su mensaje…";
+    entrada.setAttribute("aria-label", "Su mensaje");
     var enviar = crear("button");
     enviar.type = "submit";
     enviar.setAttribute("aria-label", "Enviar mensaje");
     enviar.innerHTML = icono("m22 2-7 20-4-9-9-4Z", "M22 2 11 13");
     formulario.appendChild(entrada);
     formulario.appendChild(enviar);
-    var pie = crear("div", "cb-pie", "Escribe «menú» para volver a empezar");
+    var pie = crear("div", "cb-pie", "Escriba «menú» para volver a empezar");
 
     panel.appendChild(cabecera);
     panel.appendChild(mensajes);
@@ -99,8 +100,9 @@
             .then(function (datos) {
                 sesionId = datos.sesionId;
                 guardarSesion(sesionId);
+                if (datos.marca) nombreMarca.textContent = datos.marca;
                 (datos.mensajes || []).forEach(function (m, i) {
-                    if (m.indexOf("Revisa tus datos:") === 0) resumen(m);
+                    if (m.indexOf("Revise sus datos:") === 0) resumen(m);
                     else agregar(m, "cb-bot" + (datos.registrado && i === 0 ? " cb-exito" : ""));
                 });
                 (datos.opciones || []).forEach(function (o) {
@@ -112,7 +114,7 @@
                 mensajes.scrollTop = mensajes.scrollHeight;
             })
             .catch(function () {
-                agregar("No pude conectarme en este momento. Inténtalo de nuevo en unos segundos.", "cb-bot");
+                agregar("Disculpe, no fue posible responder en este momento. Inténtelo de nuevo en unos segundos o escriba «asesor».", "cb-bot");
             })
             .then(function () {
                 escribiendo.remove();
@@ -131,28 +133,43 @@
 
     function agregar(texto, clase) {
         var burbuja = crear("div", "cb-burbuja " + clase, texto);
+        if (clase.indexOf("cb-bot") === 0) enlazarPrivacidad(burbuja);
         mensajes.appendChild(burbuja);
         mensajes.scrollTop = mensajes.scrollHeight;
         return burbuja;
+    }
+
+    // Convierte en enlace solo la dirección de la política de privacidad, sin interpretar HTML.
+    function enlazarPrivacidad(burbuja) {
+        var url = "https://dwisardev.github.io/captabot-error404/privacidad.html";
+        var partes = burbuja.textContent.split(url);
+        if (partes.length !== 2) return;
+        var enlace = crear("a", null, url);
+        enlace.href = url;
+        enlace.target = "_blank";
+        enlace.rel = "noopener";
+        burbuja.textContent = partes[0];
+        burbuja.appendChild(enlace);
+        burbuja.appendChild(document.createTextNode(partes[1]));
     }
 
     // Tres puntos animados; se quita cuando llega la respuesta.
     function indicadorEscribiendo() {
         var el = crear("div", "cb-escribiendo");
         el.setAttribute("role", "status");
-        el.setAttribute("aria-label", "CaptaBot está escribiendo");
+        el.setAttribute("aria-label", nombreMarca.textContent + " está escribiendo");
         el.innerHTML = "<i></i><i></i><i></i>";
         mensajes.appendChild(el);
         mensajes.scrollTop = mensajes.scrollHeight;
         return el;
     }
 
-    // «Revisa tus datos:» con líneas «• Etiqueta: valor» se muestra como una tarjeta de resumen.
+    // «Revise sus datos:» con líneas «• Etiqueta: valor» se muestra como una tarjeta de resumen.
     function resumen(texto) {
         var tarjeta = crear("div", "cb-resumen");
         var titulo = crear("div", "cb-resumen-titulo");
         titulo.innerHTML = icono("M20 6 9 17l-5-5");
-        titulo.appendChild(document.createTextNode("Revisa tus datos"));
+        titulo.appendChild(document.createTextNode("Revise sus datos"));
         var lista = crear("dl");
         var pie = [];
         texto.split("\n").slice(1).forEach(function (linea) {

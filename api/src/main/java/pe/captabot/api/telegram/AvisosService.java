@@ -181,7 +181,7 @@ public class AvisosService implements DisposableBean {
     @Transactional
     public String vincular(long chatId, String nombre, String codigoIngresado) {
         if (codigo.isEmpty()) {
-            return "Los avisos para vendedores están apagados: falta TELEGRAM_CODIGO_VENTAS en el archivo .env.";
+            return "Los avisos para vendedores no están disponibles por ahora. Consulte con el administrador.";
         }
         String ingresado = codigoIngresado == null ? "" : codigoIngresado.trim();
         if (!MessageDigest.isEqual(codigo.getBytes(StandardCharsets.UTF_8), ingresado.getBytes(StandardCharsets.UTF_8))) {
@@ -300,12 +300,18 @@ public class AvisosService implements DisposableBean {
     static String textoNuevo(Prospecto p) {
         return emoji(p.getCalificacion()) + " Nuevo prospecto " + calificacion(p.getCalificacion())
                 + " (" + p.getPuntaje() + " puntos)\n"
+                + "🔖 " + p.referencia() + "\n"
                 + "👤 " + nombre(p.getNombre()) + "\n"
+                + linea("🏢 ", p.getEmpresa()) + linea("🏷 ", p.getRubro()) + linea("✉️ ", p.getCorreo())
                 + "📱 " + telefono(p.getTelefono()) + "\n"
-                + "🛠 " + p.getServicioInteres() + "\n"
+                + "📦 Plan de interés: " + p.getServicioInteres() + "\n"
                 + "💰 " + soles(p.getPresupuesto()) + "\n"
                 + "⏱ Urgencia: " + urgencia(p.getUrgencia()) + "\n"
                 + "📍 Llegó por: " + canal(p.getCanal());
+    }
+
+    private static String linea(String icono, String valor) {
+        return valor == null || valor.isBlank() ? "" : icono + valor + "\n";
     }
 
     static String textoRecordatorio(Prospecto p, OffsetDateTime ahora) {
@@ -319,9 +325,9 @@ public class AvisosService implements DisposableBean {
     static String textoSeguimiento(Prospecto p) {
         String primero = nombre(p.getNombre()).split(" ")[0];
         return "Hola, " + primero + " 👋\n"
-                + "Seguimos atentos a tu solicitud de " + p.getServicioInteres() + ". Un asesor se comunicará "
-                + "contigo al " + telefono(p.getTelefono()) + ".\n"
-                + "Si tienes otra duda, elige una opción o escríbeme aquí.";
+                + "Seguimos atentos a su solicitud sobre " + p.getServicioInteres() + ". Un asesor se comunicará "
+                + "con usted al " + telefono(p.getTelefono()) + ".\n"
+                + "Si tiene otra consulta, elija una opción o escriba «asesor».";
     }
 
     Map<String, Object> botonWhatsApp(Prospecto p) {

@@ -186,3 +186,4 @@ html[data-tema="claro"] .cb-opcion.cb-secundaria { color: #92400e; border-color:
 @media (prefers-reduced-motion: reduce) {
     .cb-boton, .cb-boton::before, .cb-panel, .cb-burbuja, .cb-resumen, .cb-opcion, .cb-escribiendo, .cb-escribiendo i { animation: none !important; transition: none !important; }
 }
+.cb-bot a { color: inherit; text-decoration: underline; }

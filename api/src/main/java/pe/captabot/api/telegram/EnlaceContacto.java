@@ -1,5 +1,6 @@
 package pe.captabot.api.telegram;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.UriUtils;
@@ -25,8 +26,17 @@ public class EnlaceContacto {
     private final String urlPublica;
     private final byte[] clave;
 
+    private final String marca;
+
+    public EnlaceContacto(String urlPublica, String claveFirma) {
+        this(urlPublica, claveFirma, "CaptaBot");
+    }
+
+    @Autowired
     public EnlaceContacto(@Value("${captabot.url-publica:}") String urlPublica,
-                          @Value("${captabot.telegram.token:}") String claveFirma) {
+                          @Value("${captabot.telegram.token:}") String claveFirma,
+                          @Value("${captabot.marca:CaptaBot}") String marca) {
+        this.marca = marca == null || marca.isBlank() ? "CaptaBot" : marca.trim();
         this.urlPublica = urlPublica == null ? "" : urlPublica.trim().replaceAll("/+$", "");
         this.clave = claveFirma == null ? new byte[0] : claveFirma.trim().getBytes(StandardCharsets.UTF_8);
     }
@@ -45,10 +55,10 @@ public class EnlaceContacto {
                 + UriUtils.encodeQueryParam(texto(p), StandardCharsets.UTF_8).replace("+", "%2B");
     }
 
-    static String texto(Prospecto p) {
+    String texto(Prospecto p) {
         String primero = AvisosService.nombre(p.getNombre()).split(" ")[0];
-        return "Hola, " + primero + " 👋 Te saluda el equipo de ventas. Recibimos tu solicitud de "
-                + p.getServicioInteres() + ". ¿Tienes un momento para conversar sobre lo que necesitas?";
+        return "Hola, " + primero + " 👋 Le saluda el equipo de " + marca + ". Recibimos su solicitud sobre "
+                + p.getServicioInteres() + ". ¿Tiene un momento para conversar sobre lo que su empresa necesita?";
     }
 
     public boolean firmaValida(long prospectoId, String firma) {

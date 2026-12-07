@@ -35,11 +35,31 @@
     <section class="tarjeta">
         <h2>Datos del prospecto</h2>
         <dl class="datos">
+            @if (p.Referencia is not null)
+            {
+                <dt>Referencia</dt>
+                <dd>@p.Referencia</dd>
+            }
+            @if (p.Empresa is not null)
+            {
+                <dt>Empresa</dt>
+                <dd>@p.Empresa</dd>
+            }
+            @if (p.Rubro is not null)
+            {
+                <dt>Rubro</dt>
+                <dd>@p.Rubro</dd>
+            }
+            @if (p.Correo is not null)
+            {
+                <dt>Correo</dt>
+                <dd><a href="mailto:@p.Correo">@p.Correo</a></dd>
+            }
             <dt>Teléfono</dt>
             <dd>
                 <a href="tel:@p.Telefono">@p.Telefono</a>
             </dd>
-            <dt>Servicio de interés</dt>
+            <dt>Plan de interés</dt>
             <dd>@p.ServicioInteres</dd>
             <dt>Presupuesto</dt>
             <dd>@Etiquetas.Soles(p.Presupuesto)</dd>

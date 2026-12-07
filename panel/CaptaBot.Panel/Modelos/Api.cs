@@ -17,7 +17,11 @@ public sealed record Prospecto(
     DateTimeOffset CreadoEn,
     DateTimeOffset? AvisoEnviadoEn = null,
     DateTimeOffset? RecordatorioEn = null,
-    DateTimeOffset? SeguimientoClienteEn = null);
+    DateTimeOffset? SeguimientoClienteEn = null,
+    string? Empresa = null,
+    string? Rubro = null,
+    string? Correo = null,
+    string? Referencia = null);
 
 /// <summary>Una página de resultados. En la API la primera página es la 0.</summary>
 public sealed record PaginaResultado<T>(

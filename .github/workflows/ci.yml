@@ -39,6 +39,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f base-datos/scripts/01_crear_esquema.sql
           psql -v ON_ERROR_STOP=1 -f base-datos/scripts/02_vistas_reportes.sql
           psql -v ON_ERROR_STOP=1 -f base-datos/scripts/03_automatizacion.sql
+          psql -v ON_ERROR_STOP=1 -f base-datos/scripts/04_datos_empresa.sql
           psql -v ON_ERROR_STOP=1 -f base-datos/datos-prueba/01_datos_prueba.sql
           # El script de la automatización se puede volver a ejecutar en una base existente
           psql -v ON_ERROR_STOP=1 -f base-datos/scripts/03_automatizacion.sql
@@ -132,6 +133,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f base-datos/scripts/01_crear_esquema.sql
           psql -v ON_ERROR_STOP=1 -f base-datos/scripts/02_vistas_reportes.sql
           psql -v ON_ERROR_STOP=1 -f base-datos/scripts/03_automatizacion.sql
+          psql -v ON_ERROR_STOP=1 -f base-datos/scripts/04_datos_empresa.sql
           psql -v ON_ERROR_STOP=1 -f base-datos/datos-prueba/01_datos_prueba.sql
 
       - name: Compilar la API
@@ -257,17 +259,18 @@ jobs:
           echo "2. El chat es público: responde sin la clave de la API"
           s=$(enviar "" "" | jq -r '.sesionId')
           enviar "$s" "¿Cuál es su horario?" | jq -e '.mensajes[0] | contains("lunes a viernes")'
-          enviar "$s" "No" | jq -e 'any(.opciones[]; . == "Quiero cotizar")'
+          enviar "$s" "No" | jq -e 'any(.opciones[]; . == "Quiero una demo")'
 
           echo "3. Conversación completa: el prospecto queda registrado y calificado"
-          for t in "Quiero cotizar" "Sí, acepto" "Chat CI" "12345"; do r=$(enviar "$s" "$t"); done
+          for t in "Quiero cotizar" "Sí, acepto" "Chat CI" "Empresa CI" "Comercio" "12345"; do r=$(enviar "$s" "$t"); done
           echo "$r" | jq -e '.mensajes[0] | contains("9 dígitos")'
-          for t in "987 111 222" "Marketing digital" "S/ 2,500" "Media: este mes"; do r=$(enviar "$s" "$t"); done
+          for t in "987 111 222" "chat@ci.example.com" "Plan Profesional" "S/ 2,500" "Este mes"; do r=$(enviar "$s" "$t"); done
           echo "4. Antes de registrar muestra el resumen y pide confirmación (HU04)"
-          echo "$r" | jq -e '.registrado == false and (.mensajes[0] | contains("Revisa tus datos")) and .opciones == ["Sí, registrar", "Corregir datos"]'
+          echo "$r" | jq -e '.registrado == false and (.mensajes[0] | contains("Revise sus datos")) and .opciones == ["Sí, registrar", "Corregir datos"]'
           test "$(psql -tAc "SELECT count(*) FROM prospectos WHERE nombre = 'Chat CI'")" = "0"
           r=$(enviar "$s" "Sí, registrar")
-          echo "$r" | jq -e '.registrado == true'
+          echo "$r" | jq -e '.registrado == true and (.mensajes[0] | test("CB-[2-9A-Z]{6}"))'
+          test "$(psql -tAc "SELECT empresa || '/' || rubro || '/' || correo FROM prospectos WHERE nombre = 'Chat CI'")" = "Empresa CI/Comercio/chat@ci.example.com"
           test "$(psql -tAc "SELECT telefono || '/' || calificacion || '/' || puntaje FROM prospectos WHERE nombre = 'Chat CI'")" = "987111222/TIBIO/65"
           echo "Chat del asistente verificado"
 
@@ -297,12 +300,15 @@ jobs:
           wa wa1 'Quiero cotizar'
           wa wa2 'Sí, acepto'
           wa wa3 'Cliente WhatsApp CI'
-          wa wa4 '1'
-          wa wa5 'Marketing digital'
-          wa wa6 'S/ 2,500'
-          wa wa7 '2'
-          wa wa8 '1'
-          wa wa8 '1'
+          wa wa4 'Empresa WA'
+          wa wa5 'Servicios'
+          wa wa6 '1'
+          wa wa7 'wa@ci.example.com'
+          wa wa8 'Plan Profesional'
+          wa wa9 'S/ 2,500'
+          wa wa10 '2'
+          wa wa11 '1'
+          wa wa11 '1'
           r=""
           for i in $(seq 1 20); do
             r=$(psql -tAc "SELECT canal || '/' || telefono || '/' || whatsapp_id || '/' || calificacion FROM prospectos WHERE nombre = 'Cliente WhatsApp CI'")

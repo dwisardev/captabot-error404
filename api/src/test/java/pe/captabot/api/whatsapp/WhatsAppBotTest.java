@@ -6,6 +6,7 @@ import org.mockito.ArgumentCaptor;
 import pe.captabot.api.chat.ConversacionService;
 import pe.captabot.api.chat.PreguntasAzure;
 import pe.captabot.api.chat.PreguntasLocales;
+import pe.captabot.api.modelo.Prospecto;
 import pe.captabot.api.servicio.ProspectoService;
 import pe.captabot.api.web.ProspectoRequest;
 
@@ -13,6 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -52,6 +55,7 @@ class WhatsAppBotTest {
     void preparar() {
         whatsapp = new WhatsAppFalso();
         prospectos = mock(ProspectoService.class);
+        when(prospectos.registrar(any(), any(), any())).thenReturn(new Prospecto());
         ConversacionService chat = new ConversacionService(prospectos, new PreguntasAzure("", "", ""),
                 new PreguntasLocales());
         bot = new WhatsAppBot(whatsapp, chat, Runnable::run);
@@ -76,14 +80,17 @@ class WhatsAppBotTest {
         bot.recibir(msg("m1", "Quiero cotizar"));
         bot.recibir(msg("m2", "Sí, acepto"));
         bot.recibir(msg("m3", "Rosa Vega"));
+        bot.recibir(msg("e1", "Textiles Vega"));
+        bot.recibir(msg("e2", "Comercio"));
         assertThat(whatsapp.ultimo().opciones()).containsExactly(WhatsAppBot.USAR_NUMERO);
 
         bot.recibir(msg("m4", "1"));
-        bot.recibir(msg("m5", "Diseño web"));
+        bot.recibir(msg("e3", "rosa@textiles.pe"));
+        bot.recibir(msg("m5", "Plan Básico"));
         bot.recibir(msg("m6", "3000"));
-        // El cliente responde con el número de la opción (1 = Alta: esta semana)
+        // El cliente responde con el número de la opción (1 = Esta semana)
         bot.recibir(msg("m7", "1"));
-        assertThat(whatsapp.ultimo().texto()).contains("Revisa tus datos", "955777888");
+        assertThat(whatsapp.ultimo().texto()).contains("Revise sus datos", "955777888");
         bot.recibir(msg("m8", "1"));
 
         ArgumentCaptor<ProspectoRequest> datos = ArgumentCaptor.forClass(ProspectoRequest.class);
@@ -91,7 +98,7 @@ class WhatsAppBotTest {
         assertThat(datos.getValue().telefono()).isEqualTo("955777888");
         assertThat(datos.getValue().urgencia()).isEqualTo("ALTA");
         assertThat(whatsapp.enviados.get(whatsapp.enviados.size() - 2).texto())
-                .startsWith("Gracias, Rosa. Registramos tus datos");
+                .contains("Rosa, registramos su solicitud", "Código de referencia: CB-");
     }
 
     @Test
@@ -121,11 +128,14 @@ class WhatsAppBotTest {
         bot.recibir(msg("m1", "Quiero cotizar"));
         bot.recibir(msg("m2", "Sí, acepto"));
         bot.recibir(msg("m3", "Rosa Vega"));
+        bot.recibir(msg("e1", "Textiles Vega"));
+        bot.recibir(msg("e2", "Comercio"));
         bot.recibir(msg("m4", "1"));
-        bot.recibir(msg("m5", "Diseño web"));
+        bot.recibir(msg("e3", "rosa@textiles.pe"));
+        bot.recibir(msg("m5", "Plan Básico"));
         bot.recibir(msg("m6", "3000"));
 
-        assertThat(whatsapp.ultimo().texto()).doesNotContain("Revisa tus datos");
+        assertThat(whatsapp.ultimo().texto()).doesNotContain("Revise sus datos");
         assertThat(whatsapp.ultimo().opciones()).isNotEmpty();
     }
 
@@ -152,24 +162,22 @@ class WhatsAppBotTest {
                 "interactive", Map.of("type", "button_reply", "button_reply", Map.of("id", opcion, "title", titulo)));
     }
 
-    private static Map<String, Object> listaMeta(String id, String opcion, String titulo) {
-        return Map.of("from", CLIENTE, "id", id, "type", "interactive",
-                "interactive", Map.of("type", "list_reply", "list_reply", Map.of("id", opcion, "title", titulo)));
-    }
-
     @Test
-    void metaRegistraAlProspectoConBotonesYLista() {
+    void metaRegistraAlProspectoConBotones() {
         bot.recibirMeta(notificacionMeta(textoMeta("m1", "Quiero cotizar")));
         bot.recibirMeta(notificacionMeta(textoMeta("m2", "Sí, acepto")));
         bot.recibirMeta(notificacionMeta(textoMeta("m3", "Rosa Vega")));
+        bot.recibirMeta(notificacionMeta(textoMeta("e1", "Textiles Vega")));
+        bot.recibirMeta(notificacionMeta(textoMeta("e2", "Comercio")));
         assertThat(whatsapp.ultimo().opciones()).containsExactly(WhatsAppBot.USAR_NUMERO);
 
         bot.recibirMeta(notificacionMeta(botonMeta("m4", "op:0", "📱 Usar este número")));
-        bot.recibirMeta(notificacionMeta(textoMeta("m5", "Diseño web")));
+        bot.recibirMeta(notificacionMeta(textoMeta("e3", "rosa@textiles.pe")));
+        bot.recibirMeta(notificacionMeta(textoMeta("m5", "Plan Básico")));
         bot.recibirMeta(notificacionMeta(textoMeta("m6", "3000")));
-        // La urgencia llega como fila de una lista: el título viene recortado, el id indica la opción
-        bot.recibirMeta(notificacionMeta(listaMeta("m7", "op:0", "Alta: esta semana")));
-        assertThat(whatsapp.ultimo().texto()).contains("Revisa tus datos", "955777888");
+        // La urgencia llega como botón: el id indica la opción
+        bot.recibirMeta(notificacionMeta(botonMeta("m7", "op:0", "Esta semana")));
+        assertThat(whatsapp.ultimo().texto()).contains("Revise sus datos", "955777888");
         bot.recibirMeta(notificacionMeta(botonMeta("m8", "op:0", "Sí, registrar")));
 
         ArgumentCaptor<ProspectoRequest> datos = ArgumentCaptor.forClass(ProspectoRequest.class);

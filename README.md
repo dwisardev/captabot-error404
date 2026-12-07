@@ -80,6 +80,7 @@ export PGPASSWORD=captabot
 psql -h localhost -U captabot -d captabot -f base-datos/scripts/01_crear_esquema.sql
 psql -h localhost -U captabot -d captabot -f base-datos/scripts/02_vistas_reportes.sql
 psql -h localhost -U captabot -d captabot -f base-datos/scripts/03_automatizacion.sql
+psql -h localhost -U captabot -d captabot -f base-datos/scripts/04_datos_empresa.sql
 psql -h localhost -U captabot -d captabot -f base-datos/datos-prueba/01_datos_prueba.sql
 
 # 2. API, en una terminal (ver api/README.md)
